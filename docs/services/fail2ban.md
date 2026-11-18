@@ -107,7 +107,8 @@ docker exec fail2ban fail2ban-client status sshd
 Débannir une IP :
 
 ```sh
-docker exec fail2ban fail2ban-client set sshd unbanip 203.0.113.10
+docker exec -t fail2ban fail2ban-client unban 123.123.123.123
+docker exec fail2ban fail2ban-client set sshd unbanip 123.123.123.123
 ```
 
 Voir les logs :
