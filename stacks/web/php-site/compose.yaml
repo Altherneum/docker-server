@@ -16,6 +16,8 @@ services:
       WEBSITE_AUTO_INIT: ${WEBSITE_AUTO_INIT:-true}
       # Autorise /api/deploy à faire git pull : le dépôt monté est chown apache.
       WEBSITE_GIT_DEPLOY: ${WEBSITE_GIT_DEPLOY:-true}
+      # Le site lit DISCORD_WEBHOOK_VISIT via getenv(). La valeur vient du .env
+      DISCORD_WEBHOOK_VISIT: ${WEBSITE_DISCORD_WEBHOOK_VISIT:-}
     volumes:
       # Dépôt website cloné par make php-site-src. Le montage est en écriture
       # pour les uploads, les logs et le git pull de /api/deploy.
