@@ -133,6 +133,9 @@ WEBSITE_ADMIN_PASSWORD=$(get_env WEBSITE_ADMIN_PASSWORD)
 WEBSITE_ADMIN_DISCORD_USER_ID=$(get_env WEBSITE_ADMIN_DISCORD_USER_ID)
 WEBSITE_DISCORD_CLIENT_ID=$(get_env WEBSITE_DISCORD_CLIENT_ID)
 WEBSITE_DISCORD_CLIENT_SECRET=$(get_env WEBSITE_DISCORD_CLIENT_SECRET)
+WEBSITE_DISCORD_WEBHOOK_VISIT=$(get_env WEBSITE_DISCORD_WEBHOOK_VISIT)
+# Retire les guillemets éventuels du .env : le printf ci-dessous en ajoute.
+WEBSITE_DISCORD_WEBHOOK_VISIT=$(printf '%s' "$WEBSITE_DISCORD_WEBHOOK_VISIT" | tr -d "\"'")
 
 for pair in \
     "DOMAIN=$DOMAIN" \
@@ -173,6 +176,9 @@ REDIRECT_URI=${REDIRECT_URI:-https://doc.${DOMAIN}/discord/callback}
     printf 'DISCORD_CLIENT_ID="%s"\n' "$WEBSITE_DISCORD_CLIENT_ID"
     printf 'DISCORD_CLIENT_SECRET="%s"\n' "$WEBSITE_DISCORD_CLIENT_SECRET"
     printf 'DISCORD_REDIRECT_URI="%s"\n' "$REDIRECT_URI"
+    printf '\n'
+    printf '# Webhook Discord des visites (vide = désactivé)\n'
+    printf 'DISCORD_WEBHOOK_VISIT="%s"\n' "$WEBSITE_DISCORD_WEBHOOK_VISIT"
 } > "$SRC/.env"
 
 echo "→ .env généré pour php-site : $SRC/.env"
