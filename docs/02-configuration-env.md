@@ -57,6 +57,7 @@ Ces valeurs ne peuvent pas être générées automatiquement :
 | `AZURIOM_ADMIN_GAME_ID` | Oui en mode `mc-online` | UUID Minecraft du compte admin, sans tirets |
 | `WEBSITE_DISCORD_CLIENT_ID` | Non | Application Discord OAuth |
 | `WEBSITE_DISCORD_CLIENT_SECRET` | Non | Application Discord OAuth |
+| `WEBSITE_DISCORD_WEBHOOK_VISIT` | Non | Discord : paramètres du serveur > intégrations > webhooks |
 | `MICROSOFT_CLIENT_ID` | Non | Microsoft Entra ID |
 | `MICROSOFT_CLIENT_SECRET` | Non | Microsoft Entra ID |
 | `NEXTCLOUD_MAIL_HOST` | Non | Hôte SMTP de mailcow ; vide = e-mails Nextcloud désactivés |

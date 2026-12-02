@@ -34,6 +34,7 @@ connexion. Le compte admin est créé au premier démarrage.
 | `WEBSITE_DISCORD_CLIENT_ID` | OAuth Discord (optionnel) |
 | `WEBSITE_DISCORD_CLIENT_SECRET` | OAuth Discord (optionnel) |
 | `WEBSITE_DISCORD_REDIRECT_URI` | URL de retour OAuth (optionnel, vide = `https://doc.<DOMAIN>/discord/callback`) |
+| `WEBSITE_DISCORD_WEBHOOK_VISIT` | Webhook Discord des visites du site (optionnel, vide = désactivé) |
 | `WEBSITE_AUTO_INIT` | Initialise la base au premier démarrage |
 | `WEBSITE_GIT_DEPLOY` | Autorise `/api/deploy` à faire `git pull` |
 
@@ -41,8 +42,19 @@ connexion. Le compte admin est créé au premier démarrage.
 `src/.env` : `WEBSITE_DISCORD_CLIENT_ID` → `DISCORD_CLIENT_ID`,
 `WEBSITE_DISCORD_CLIENT_SECRET` → `DISCORD_CLIENT_SECRET`,
 `WEBSITE_DISCORD_REDIRECT_URI` → `DISCORD_REDIRECT_URI`,
-`WEBSITE_ADMIN_DISCORD_USER_ID` → `ADMIN_DISCORD_USER_ID`.
+`WEBSITE_ADMIN_DISCORD_USER_ID` → `ADMIN_DISCORD_USER_ID`,
+`WEBSITE_DISCORD_WEBHOOK_VISIT` → `DISCORD_WEBHOOK_VISIT`.
 Le site ne lit pas les variables préfixées `WEBSITE_`.
+
+`WEBSITE_DISCORD_WEBHOOK_VISIT` est transmise au conteneur par
+`compose.yaml` sous le nom `DISCORD_WEBHOOK_VISIT`. Après une modification,
+recréer le conteneur (un simple `restart` ne réapplique pas les variables
+d'environnement) :
+
+```sh
+sudo make php-site-env
+sudo make up-service SERVICE=php-site
+```
 
 ## Démarrer / arrêter
 

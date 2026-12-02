@@ -134,6 +134,7 @@ WEBSITE_ADMIN_DISCORD_USER_ID=$(get_env WEBSITE_ADMIN_DISCORD_USER_ID)
 WEBSITE_DISCORD_CLIENT_ID=$(get_env WEBSITE_DISCORD_CLIENT_ID)
 WEBSITE_DISCORD_CLIENT_SECRET=$(get_env WEBSITE_DISCORD_CLIENT_SECRET)
 WEBSITE_DISCORD_WEBHOOK_VISIT=$(get_env WEBSITE_DISCORD_WEBHOOK_VISIT)
+WEBSITE_DISCORD_WEBHOOK_MEDIA=$(get_env WEBSITE_DISCORD_WEBHOOK_MEDIA)
 
 for pair in \
     "DOMAIN=$DOMAIN" \
@@ -177,6 +178,8 @@ REDIRECT_URI=${REDIRECT_URI:-https://doc.${DOMAIN}/discord/callback}
     printf '\n'
     printf '# Webhook Discord des visites (vide = désactivé)\n'
     printf 'DISCORD_WEBHOOK_VISIT="%s"\n' "$WEBSITE_DISCORD_WEBHOOK_VISIT"
+    printf '# Webhook Discord des anomalies media (doublons, codes 400) (vide = désactivé)\n'
+    printf 'DISCORD_WEBHOOK_MEDIA="%s"\n' "$WEBSITE_DISCORD_WEBHOOK_MEDIA"
 } > "$SRC/.env"
 
 echo "→ .env généré pour php-site : $SRC/.env"

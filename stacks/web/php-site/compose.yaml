@@ -18,6 +18,8 @@ services:
       WEBSITE_GIT_DEPLOY: ${WEBSITE_GIT_DEPLOY:-true}
       # Le site lit DISCORD_WEBHOOK_VISIT via getenv(). La valeur vient du .env
       DISCORD_WEBHOOK_VISIT: ${WEBSITE_DISCORD_WEBHOOK_VISIT:-}
+      # Webhook des anomalies media (doublons, codes 400) utilise par media-refresh.
+      DISCORD_WEBHOOK_MEDIA: ${WEBSITE_DISCORD_WEBHOOK_MEDIA:-}
     volumes:
       # Dépôt website cloné par make php-site-src. Le montage est en écriture
       # pour les uploads, les logs et le git pull de /api/deploy.
