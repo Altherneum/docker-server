@@ -23,7 +23,9 @@ mkdir -p /var/www/html/logs /var/www/html/public/uploads
 # doit lui appartenir. Cela modifie aussi le propriétaire côté hôte ; utiliser
 # WEBSITE_GIT_DEPLOY=false si l'on préfère garder les fichiers tels quels.
 if [ "${WEBSITE_GIT_DEPLOY:-true}" = "true" ] && [ -d /var/www/html/.git ]; then
-    chown -R apache:apache /var/www/html 2>/dev/null || true
+    if chown -R apache:apache /var/www/html 2>/dev/null; then
+        echo "→ dépôt du site remis à apache (git deploy)"
+    fi
 fi
 
 chown -R apache:apache /var/www/html/logs /var/www/html/public/uploads 2>/dev/null || true

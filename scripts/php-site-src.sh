@@ -31,10 +31,48 @@ REPO_REF=${REPO_REF:-main}
 # fichiers passés à apache par le conteneur) : `-c safe.directory` évite
 # l'erreur « detected dubious ownership » sans toucher à la configuration
 # Git globale ni aux permissions du dossier.
+# Le dépôt est écrit par deux chemins : le conteneur (`/api/deploy`, en
+# utilisateur apache) et ce script (lancé en root via sudo). Git crée des
+# objets qui appartiennent à l'auteur du dernier fetch : un pull en root rend
+# `.git/objects` inscriptible pour root seulement, puis /api/deploy échoue avec
+# « insufficient permission for adding an object to repository database ».
+#
+# Pour n'avoir qu'un seul auteur, les commandes Git passent par le conteneur
+# en tant qu'apache dès qu'il tourne. Le clone initial reste sur l'hôte ; le
+# conteneur en reprend la propriété à son démarrage (voir entrypoint.sh).
 SRC_ABS=$(cd "$SRC" 2>/dev/null && pwd) || SRC_ABS=
-git_src() {
-    git -c safe.directory="$SRC_ABS" -C "$SRC" "$@"
+
+container_running() {
+    command -v docker >/dev/null 2>&1 || return 1
+    if [ "$(docker inspect -f '{{.State.Running}}' php-site 2>/dev/null || printf false)" != "true" ]; then
+        return 1
+    fi
+    docker exec php-site true >/dev/null 2>&1
 }
+
+# Répare un dépôt laissé à root par un ancien pull, sans attendre un
+# redémarrage du conteneur. `find` s'arrête au premier fichier concerné.
+container_fix_ownership() {
+    container_running || return 0
+    WRONG_OWNER=$(docker exec php-site sh -c \
+        'find /var/www/html -xdev -not -user apache -print -quit 2>/dev/null' || true)
+    if [ -n "$WRONG_OWNER" ]; then
+        echo "→ permissions : fichiers du dépôt remis à apache"
+        docker exec php-site chown -R apache:apache /var/www/html || true
+    fi
+}
+
+if container_running; then
+    container_fix_ownership
+    git_src() {
+        docker exec -u apache -e HOME=/tmp -w /var/www/html php-site \
+            git -c safe.directory=/var/www/html "$@"
+    }
+else
+    git_src() {
+        git -c safe.directory="$SRC_ABS" -C "$SRC" "$@"
+    }
+fi
 
 update_src() {
     # Aligne le remote sur PHP_SITE_REPO_URL : après un transfert de dépôt, un
@@ -91,6 +129,10 @@ else
         git clone --depth 1 "$REPO_URL" "$SRC"
     fi
 fi
+
+# Un clone neuf appartient à root : le conteneur doit en reprendre la
+# propriété avant que /api/deploy ne tente d'écrire dedans.
+container_fix_ownership
 
 if [ ! -f "$SRC/public/index.php" ]; then
     echo "Erreur : $SRC/public/index.php absent ; le dépôt cloné n'est pas le site attendu." >&2
