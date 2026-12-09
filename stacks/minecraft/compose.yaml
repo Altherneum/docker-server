@@ -25,6 +25,13 @@ x-paper: &paper
     context: ./paper
     dockerfile: Dockerfile
   restart: unless-stopped
+  # Ouvre stdin et alloue un TTY : Paper lit sa console via JLine, qui a
+  # besoin des deux pour afficher le prompt « > » et recevoir les commandes.
+  # Sans TTY, `docker attach` et le mode « Se rattacher au processus » de
+  # Dockhand n'affichent que les logs, sans saisie visible.
+  # Voir docs/services/minecraft.md#console-et-commandes.
+  stdin_open: true
+  tty: true
   depends_on:
     mc-plugins:
       condition: service_completed_successfully
@@ -120,6 +127,9 @@ services:
       traefik.tcp.routers.velocity.entrypoints: "minecraft"
       traefik.tcp.routers.velocity.service: "velocity"
       traefik.tcp.services.velocity.loadbalancer.server.port: "25565"
+      # PROXY protocol v2 (déclaré dans dynamic.yml, provider file) : Velocity
+      # reçoit l'IP réelle du joueur au lieu de celle du conteneur Traefik.
+      traefik.tcp.services.velocity.loadbalancer.serversTransport: "proxy-protocol-v2@file"
 
   # ---------------------------------------------------------------------------
   # Serveurs Paper : un conteneur par serveur, port interne 25565.

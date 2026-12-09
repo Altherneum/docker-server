@@ -10,7 +10,9 @@ ARG PAPER_BUILD=132
 ENV PAPER_VERSION=${PAPER_VERSION}
 ENV PAPER_BUILD=${PAPER_BUILD}
 
-RUN apk add --no-cache curl jq unzip \
+# rcon-cli (paquet Alpine) donne une console fiable via RCON, utilisable
+# depuis `docker exec` et le mode « Shell (exec) » de Dockhand, sans attach.
+RUN apk add --no-cache curl jq unzip rcon-cli \
     && PAPER_URL=$(curl -fsSL --retry 5 --retry-delay 2 \
         "https://fill.papermc.io/v3/projects/paper/versions/${PAPER_VERSION}/builds/${PAPER_BUILD}" \
         | jq -er '.downloads["server:default"].url') \

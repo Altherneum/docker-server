@@ -219,8 +219,12 @@ resource-pack-sha1=${RESOURCE_PACK_SHA1}
 max-world-size=29999984
 EOF
 
+# JLine reste activé (valeur par défaut) : c'est lui qui lit les commandes
+# envoyées par `docker attach` et par le mode « Se rattacher au processus »
+# de Dockhand. Le désactiver avec -Dterminal.jline=false supprime toute
+# saisie possible dans la console.
 exec java \
     -Xms"${MEMORY}" -Xmx"${MEMORY}" \
     -XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 \
-    -Dterminal.jline=false -Dterminal.ansi=true \
+    -Dterminal.ansi=true \
     -jar /opt/paper.jar --nogui
