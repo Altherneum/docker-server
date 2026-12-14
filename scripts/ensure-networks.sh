@@ -50,6 +50,15 @@ ensure_network() {
     fi
 }
 
-ensure_network "$PROXY_NETWORK"
+# Le réseau proxy porte les ports publiés par Traefik. Il doit avoir IPv6 :
+# sans IPv6, Docker publie l'IPv6 via docker-proxy, qui masque l'adresse du
+# client (toutes les applications voient l'IP locale du conteneur).
+# Avec IPv6, Docker utilise le NAT du noyau et l'IP réelle est conservée.
+#
+# fd00:1:1::/64 est une ULA (Unique Local Address, RFC 4193) : l'équivalent
+# IPv6 d'une plage privée IPv4. Elle ne quitte jamais le réseau Docker et
+# n'est jamais routée sur Internet.
+PROXY_IPV6_SUBNET=${PROXY_IPV6_SUBNET:-fd00:1:1::/64}
+ensure_network "$PROXY_NETWORK" --ipv6 --subnet "$PROXY_IPV6_SUBNET"
 ensure_network "$DB_ADMIN_NETWORK" --internal
 ensure_network "$MINECRAFT_NETWORK" --internal

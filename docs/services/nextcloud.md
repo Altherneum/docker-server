@@ -37,7 +37,7 @@ compte existant : utilisez l'interface ou `occ`.
 | `NEXTCLOUD_DB_PASSWORD` | Mot de passe de la base |
 | `NEXTCLOUD_DB_ROOT_PASSWORD` | Compte root MariaDB, utilisé par `make backup` |
 | `NEXTCLOUD_REDIS_PASSWORD` | Mot de passe Redis |
-| `NEXTCLOUD_TRUSTED_PROXIES` | Proxies de confiance (Traefik) |
+| `NEXTCLOUD_TRUSTED_PROXIES` | Proxies de confiance (Traefik, réseaux Docker IPv4 et `fd00::/8`) |
 | `NEXTCLOUD_PHP_MEMORY_LIMIT` | Limite mémoire PHP (`512M`) |
 | `NEXTCLOUD_PHP_UPLOAD_LIMIT` | Taille maximale d'un fichier (`10G`) |
 | `NEXTCLOUD_APACHE_BODY_LIMIT` | Limite du corps HTTP Apache (`0` = illimité) |
@@ -80,6 +80,28 @@ docker exec -u www-data nextcloud php occ config:system:set trusted_domains 1 --
 ```
 
 Répétez l'index (`2`, `3`, …) pour chaque nom.
+
+### Vraie adresse cliente (IPv6)
+
+`TRUSTED_PROXIES` ne sert qu'à Nextcloud (PHP) pour lire `X-Forwarded-For`.
+Les logs Apache passent par `mod_remoteip`, dont la configuration embarquée
+dans l'image officielle ne liste que des plages IPv4 (`10.0.0.0/8`,
+`172.16.0.0/12`, `192.168.0.0/16`).
+
+Le réseau proxy étant en IPv6 (`fd00:1:1::/64`), `compose.yaml` monte
+`stacks/web/nextcloud/remoteip-ipv6.conf` dans `/etc/apache2/conf-enabled/`
+pour ajouter `fd00::/8` aux proxies de confiance. Traefik joint Apache en
+IPv4 (le provider Docker utilise l'adresse IPv4 du conteneur) : ce fichier ne
+change donc rien aujourd'hui, il évite de journaliser l'adresse du conteneur
+Traefik si cette connexion passait un jour en IPv6.
+
+Vérifier que `NEXTCLOUD_TRUSTED_PROXIES` dans `.env` contient aussi `fd00::/8`
+(valeur écrite par `make init` sur une installation neuve) :
+
+```sh
+grep '^NEXTCLOUD_TRUSTED_PROXIES=' .env
+docker logs nextcloud --tail 20
+```
 
 ## Redis et tâches de fond
 

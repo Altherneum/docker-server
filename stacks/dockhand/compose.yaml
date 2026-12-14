@@ -16,6 +16,9 @@ services:
       PUID: ${DOCKHAND_PUID:-1001}
       PGID: ${DOCKHAND_PGID:-1001}
       ENCRYPTION_KEY: ${DOCKHAND_ENCRYPTION_KEY}
+      # Derrière Traefik : utiliser X-Forwarded-For pour l'IP cliente
+      # (activité, jetons API, journaux) au lieu de l'IP du conteneur Traefik.
+      TRUST_FORWARDED_HEADERS: "true"
     volumes:
       # Accès direct au Docker de l'hôte : Dockhand peut tout administrer.
       - /var/run/docker.sock:/var/run/docker.sock

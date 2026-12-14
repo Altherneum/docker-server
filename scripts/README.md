@@ -10,11 +10,12 @@ lancer directement : utilisez les commandes `make` documentées dans
 | `check-env.sh` | `make check-env` | Vérifie que `.env` contient les variables de base |
 | `ensure-networks.sh` | `make ensure-networks` | Crée les réseaux Docker externes manquants |
 | `ensure-auth.sh` | `make ensure-auth` | Génère les htpasswd manquants (appelé automatiquement par `up` / `up-service`) |
-| `php-site-src.sh` | `make php-site-src` / `php-site-env` | Clone ou met à jour le site PHP et génère son `.env` |
+| `php-site-src.sh` | `make php-site-src` / `php-site-env` | Clone ou met à jour le site PHP (Git en apache dans le conteneur) et génère son `.env` |
 | `forgejo-admin.sh` | `make forgejo-admin` | Crée le compte admin Forgejo (appelé automatiquement par `up` / `up-service`) |
 | `forgejo-runner.sh` | `make forgejo-runner` | Vérifie que le runner Forgejo Actions est enregistré et en ligne (appelé automatiquement par `up` / `up-service`) |
 | `forgejo-github-mirror.sh` | `make forgejo-mirror` | Importe les dépôts GitHub dans Forgejo, configure le miroir push et démarre la CI des dépôts importés (appelé automatiquement par `up` / `up-service`) ; sans `GITHUB_TOKEN`, code Git seul pour éviter le quota GitHub |
 | `uptime-kuma-admin.sh` | `make uptime-kuma-admin` | Crée le compte admin Uptime Kuma via Socket.IO (appelé automatiquement par `up` / `up-service`) |
+| `uptime-kuma-trust-proxy.sh` | `make uptime-kuma-trust-proxy` | Active Trust Proxy dans Uptime Kuma (SQLite, appelé automatiquement par `up` / `up-service`) |
 | `uptime-kuma-docker-sync.sh` | `make uptime-kuma-docker-sync` | Ajoute l'hôte Docker, les moniteurs de conteneurs manquants et la notification Discord via Socket.IO (appelé automatiquement par `up` / `up-service` si Uptime Kuma tourne) |
 | `dockhand-local-env.sh` | `make dockhand-local-env` | Enregistre l'environnement Docker local `/var/run/docker.sock` dans Dockhand (appelé automatiquement par `up` / `up-service` si `DOCKHAND_AUTO_LOCAL_ENV=true`) |
 | `dockhand-notifications.sh` | `make dockhand-notifications` | Crée ou met à jour le canal de notifications, active tous les événements et l'attache à l'environnement local (appelé automatiquement par `up` / `up-service` si `DOCKHAND_AUTO_NOTIFICATIONS=true`) |
@@ -26,6 +27,7 @@ lancer directement : utilisez les commandes `make` documentées dans
 | `mail-cert-sync.sh` | `make mail-cert-sync` | Copie le certificat Let's Encrypt de Traefik vers Mailcow (SMTP/IMAP) |
 | `mail-cert-timer.sh` | `make mail-cert-timer` | Installe le timer systemd quotidien de synchro du certificat |
 | `mail-dkim.sh` | `make mail-dkim` | Crée ou importe la clé DKIM du domaine et affiche le TXT DNS |
+| `mail-dkim-export.sh` | `make mail-dkim-export` | Exporte la clé DKIM actuelle dans `/opt/docker-server/backups/dkim/altherneum.fr.pem` (hôte, réinstallation) |
 | `mail-dkim-key.sh` | `make mail-dkim-key` | Pré-génère la clé DKIM avant l'installation de Mailcow |
 | `mail-mailboxes.sh` | `make mail-mailboxes` | Crée les boîtes mail de base via l'API Mailcow |
 | `mail-lib.sh` | *(interne)* | Fonctions communes aux scripts Mailcow |

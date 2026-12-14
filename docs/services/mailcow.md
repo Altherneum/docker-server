@@ -160,10 +160,30 @@ Pour remplir le TXT DKIM dans le DNS dès le début, sans attendre Mailcow :
 sudo make mail-dkim-key
 ```
 
-Le script génère la clé dans `backups/dkim/`, affiche le TXT, et met `.env` à
+Le script génère la clé sur l'hôte dans
+`/opt/docker-server/backups/dkim/`, affiche le TXT, et met `.env` à
 `MAIL_CREATE_KEYS=no` avec `MAIL_DKIM_PRIVATE_KEY_FILE` renseigné. Après
 l'installation, `sudo make mail-dkim` importe cette clé sans la régénérer et
 sans modifier le DNS.
+
+### Où est stockée la clé
+
+La clé privée exportée est un **fichier sur l'hôte du VPS**, pas dans un
+conteneur ni dans un volume Docker :
+
+```text
+/opt/docker-server/backups/dkim/altherneum.fr.pem
+```
+
+`backups/` est un dossier du dépôt Git (ignoré par Git). Le `.env` ne contient
+pas la clé elle-même, seulement son chemin dans `MAIL_DKIM_PRIVATE_KEY_FILE`
+(relatif au dépôt ou absolu).
+
+Mailcow en garde une copie dans le Redis du conteneur `redis-mailcow` (hashs
+`DKIM_PRIV_KEYS`, `DKIM_PUB_KEYS`, `DKIM_SELECTORS`), donc dans le volume
+Docker de son Redis. `make mail-dkim-export` lit cette copie Redis et l'écrit
+sur l'hôte ; `make mail-dkim` / `make mail-setup` relit le `.pem` de l'hôte et
+le réimporte dans Redis.
 
 ### Première génération
 
@@ -345,38 +365,49 @@ openssl s_client -connect mail.<domaine>:993 -servername mail.<domaine> </dev/nu
 ## Réinstallation propre (DNS et DKIM conservés)
 
 ```sh
-# 1. Sauvegarder .env et la clé DKIM
+# 1. Exporter la clé DKIM actuelle (mailcow doit tourner)
 cd /opt/docker-server
+sudo make mail-dkim-export
+# -> /opt/docker-server/backups/dkim/altherneum.fr.pem
+#    (hôte du VPS, dossier backups/ du dépôt ; pas dans un conteneur)
+# .env : MAIL_DKIM_PRIVATE_KEY_FILE, MAIL_CREATE_KEYS=no, MAIL_DKIM_SELECTOR
+
 sudo cp .env /root/docker-server.env.bak
-sudo cp backups/dkim/altherneum.fr.pem /root/dkim-altherneum.fr.pem
 
 # 2. Supprimer mailcow et ses données
-cd /opt/mailcow-dockerized
+MAILCOW_DIR=$(sed -n 's/^MAILCOW_DIR=//p' .env | tail -n1)
+MAILCOW_DIR=${MAILCOW_DIR:-/opt/mailcow-dockerized}
+cd "$MAILCOW_DIR"
 sudo docker compose down -v
 cd /
-sudo rm -rf /opt/mailcow-dockerized
+sudo rm -rf "$MAILCOW_DIR"
 
-# 3. Remettre la clé DKIM
+# 3. Réinstaller Mailcow
 cd /opt/docker-server
-sudo mkdir -p backups/dkim
-sudo cp /root/dkim-altherneum.fr.pem backups/dkim/altherneum.fr.pem
-sudo chmod 600 backups/dkim/altherneum.fr.pem
-
-# 4. Vérifier .env
-# DOMAIN_NAME=altherneum
-# TLD=.fr
-# MAIL_ENABLED=true
-# MAIL_CREATE_KEYS=no
-# MAIL_DKIM_SELECTOR=dkim
-# MAIL_DKIM_PRIVATE_KEY_FILE=/opt/docker-server/backups/dkim/altherneum.fr.pem
-
-# 5. Réinstaller
 sudo make mail-setup
 ```
 
-Le DNS ne change pas : la clé privée est réimportée et le TXT
-`dkim._domainkey` reste identique. Les `MAILBOX_*_PASSWORD` déjà présents
-dans `.env` sont réutilisés ; videz-les pour générer de nouveaux mots de passe.
+Le DNS ne change pas : `mail-dkim-export` a conservé la clé privée et
+positionné `MAIL_CREATE_KEYS=no`, donc `mail-setup` réimporte la même clé.
+Le TXT `dkim._domainkey` reste identique. Les `MAILBOX_*_PASSWORD` déjà
+présents dans `.env` sont réutilisés ; videz-les pour générer de nouveaux mots
+de passe.
+
+Vérifier :
+
+```sh
+sudo make mail-dkim
+dig +short TXT <sélecteur>._domainkey.<domaine>
+```
+
+Pour une réinstallation complète de tous les services (pas seulement
+Mailcow), voir [Réinstallation](../09-reinstallation.md).
+
+### IPv6
+
+Sur une installation neuve, `mail-install.sh` active IPv6 si l'hôte a une IPv6
+globale. Le réseau Mailcow est alors créé en IPv6 et les clients SMTP/IMAP IPv6
+ne sont plus vus via `docker-proxy`.
 
 ## Démarrer / arrêter
 

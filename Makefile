@@ -2,16 +2,19 @@ SHELL := /bin/sh
 COMPOSE := docker compose
 MAILCOW_DIR := $(or $(shell sed -n 's/^MAILCOW_DIR=//p' .env 2>/dev/null | tail -n1),/opt/mailcow-dockerized)
 SERVICE ?=
+CMD ?=
+# Échappe les apostrophes pour passer CMD comme un seul argument shell.
+CMD_ESC = $(subst ','\'',$(value CMD))
 FORGEJO_MIRROR_ARGS ?=
 
 .PHONY: help init check-env ensure-networks ensure-auth ensure-traefik traefik-reload build base php-base mariadb-base postgres-base paper-base ensure-base up down restart ps logs config backup restore \
         php-site-src php-site-env \
-        forgejo-admin forgejo-runner forgejo-mirror uptime-kuma-admin uptime-kuma-docker-sync dockhand-local-env dockhand-notifications mail-integrate mail-check mail-dkim mail-dkim-key mail-mailboxes mail-install mail-setup mail-up mail-down mail-logs mail-cert-sync mail-cert-timer mail-webmail-url clean clean-service down-clean down-clean-service \
-        stop restart-service logs-service up-service up-service-generic rebuild-service down-service \
+        forgejo-admin forgejo-runner forgejo-mirror uptime-kuma-admin uptime-kuma-trust-proxy uptime-kuma-docker-sync dockhand-local-env dockhand-notifications mail-integrate mail-check mail-dkim mail-dkim-export mail-dkim-key mail-mailboxes mail-install mail-setup mail-up mail-down mail-logs mail-cert-sync mail-cert-timer mail-webmail-url clean clean-service down-clean down-clean-service \
+        stop restart-service logs-service console cmd up-service up-service-generic rebuild-service down-service \
         ps-service services azuriom-seed
 
 help: ## Affiche cette aide
-	@awk 'BEGIN {FS = ":.*##"; printf "\nCommandes disponibles :\n\n"} /^[a-zA-Z_-]+:.*?##/ {printf "  \033[36m%-22s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+	@awk 'BEGIN {FS = ":.*##"; printf "\nCommandes disponibles :\n\n"} /^[a-zA-Z0-9_-]+:.*?##/ {printf "  \033[36m%-22s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 	@printf "\n"
 
 init: ## Génère .env, les mots de passe, les htpasswd et les réseaux Docker
@@ -64,6 +67,8 @@ ensure-base: ## Construit les images de base manquantes
 
 up: ensure-auth check-env ensure-networks ensure-base php-site-src ## Démarre toute l'infrastructure
 	$(COMPOSE) up -d --remove-orphans
+	@./scripts/uptime-kuma-trust-proxy.sh \
+		|| echo "Attention : trust proxy Uptime Kuma non configuré (voir les messages ci-dessus)."
 	@./scripts/uptime-kuma-admin.sh \
 		|| echo "Attention : compte admin Uptime Kuma non créé (voir les messages ci-dessus)."
 	@if [ "$$(docker inspect -f '{{.State.Running}}' uptime-kuma 2>/dev/null || echo false)" = "true" ]; then \
@@ -114,6 +119,9 @@ forgejo-mirror: ## Importe les dépôts GitHub dans Forgejo et configure le miro
 uptime-kuma-admin: ## Crée le compte admin Uptime Kuma depuis .env (idempotent)
 	./scripts/uptime-kuma-admin.sh
 
+uptime-kuma-trust-proxy: ## Active Trust Proxy dans Uptime Kuma (idempotent)
+	./scripts/uptime-kuma-trust-proxy.sh
+
 uptime-kuma-docker-sync: ## Synchronise les moniteurs Docker et la notification Discord Uptime Kuma (idempotent)
 	./scripts/uptime-kuma-docker-sync.sh
 
@@ -147,6 +155,9 @@ mail-webmail-url: ## Rétablit le flux webmail mailcow (UI -> SOGo)
 
 mail-dkim: ## Crée/importe la clé DKIM et affiche le TXT DNS
 	./scripts/mail-dkim.sh
+
+mail-dkim-export: ## Exporte la clé DKIM actuelle dans backups/dkim (réinstallation)
+	./scripts/mail-dkim-export.sh
 
 mail-dkim-key: ## Pré-génère la clé DKIM avant l'installation de mailcow
 	./scripts/mail-dkim-key.sh
@@ -209,11 +220,29 @@ stop: ## Arrête un service (ex: make stop SERVICE=azuriom)
 
 restart-service: ## Redémarre un service (ex: make restart-service SERVICE=azuriom)
 	@test -n "$(SERVICE)" || (echo "Usage: make restart-service SERVICE=nom"; exit 1)
+	@if [ "$(SERVICE)" = "mc-plugins" ]; then \
+		echo "Erreur : mc-plugins est un conteneur d'initialisation."; \
+		echo "restart-service réutilise l'ancien conteneur et donc l'ancienne"; \
+		echo "valeur de PLUGIN_VERSION. Utilisez :"; \
+		echo "  sudo make up-service SERVICE=mc-plugins"; \
+		exit 1; \
+	fi
+	@$(COMPOSE) --env-file .env config --services | grep -qx "$(SERVICE)" \
+		|| (echo "Erreur : service inconnu '$(SERVICE)'. Voir make services."; exit 1)
 	$(COMPOSE) --env-file .env restart $(SERVICE)
 
 logs-service: ## Suit les logs d'un service (ex: make logs-service SERVICE=azuriom)
 	@test -n "$(SERVICE)" || (echo "Usage: make logs-service SERVICE=nom"; exit 1)
 	$(COMPOSE) --env-file .env logs -f --tail=200 $(SERVICE)
+
+console: ## Ouvre la console Minecraft via RCON (ex: make console SERVICE=mc-hub)
+	@test -n "$(SERVICE)" || (echo "Usage: make console SERVICE=mc-hub"; exit 1)
+	@docker exec -it $(SERVICE) sh -c 'exec rcon-cli --host 127.0.0.1 --port "$${RCON_PORT:-25575}" --password "$$MINECRAFT_RCON_PASSWORD"' || { rc=$$?; [ $$rc -eq 130 ] || exit $$rc; }
+
+cmd: ## Envoie une commande Minecraft via RCON (ex: make cmd SERVICE=mc-hub CMD="op Altherneum")
+	@test -n "$(SERVICE)" || (echo "Usage: make cmd SERVICE=mc-hub CMD=\"commande\""; exit 1)
+	@test -n '$(CMD_ESC)' || (echo "Usage: make cmd SERVICE=mc-hub CMD=\"commande\""; exit 1)
+	@docker exec $(SERVICE) sh -c 'exec rcon-cli --host 127.0.0.1 --port "$${RCON_PORT:-25575}" --password "$$MINECRAFT_RCON_PASSWORD" -- "$$@"' sh '$(CMD_ESC)'
 
 up-service: ## Démarre un service (ex: make up-service SERVICE=azuriom)
 	@test -n "$(SERVICE)" || (echo "Usage: make up-service SERVICE=nom"; exit 1)
@@ -255,6 +284,19 @@ up-service-generic:
 	else \
 		$(COMPOSE) --env-file .env up -d --build $(SERVICE) ; \
 	fi
+	@if [ "$(SERVICE)" = "mc-plugins" ]; then \
+		echo "→ Attente de la fin du téléchargement des plugins…"; \
+		if ! code=$$(timeout 600 docker wait mc-plugins); then \
+			echo "Erreur : impossible d'attendre mc-plugins. Voir : docker logs mc-plugins"; \
+			echo "Ou augmentez le time out dans le Makefile"; \
+			exit 1; \
+		fi; \
+		if [ "$$code" != "0" ]; then \
+			echo "Erreur : mc-plugins a échoué (code $$code). Voir : docker logs mc-plugins"; \
+			exit 1; \
+		fi; \
+		echo "✓ Plugins téléchargés dans le volume mc-plugins"; \
+	fi
 	@if [ "$(SERVICE)" = "dockhand" ]; then \
 		./scripts/dockhand-local-env.sh \
 			|| echo "Attention : environnement Docker local Dockhand non configuré (voir les messages ci-dessus)." ; \
@@ -272,6 +314,8 @@ up-service-generic:
 		./scripts/forgejo-runner.sh \
 			|| echo "Attention : runner Forgejo Actions indisponible (voir les messages ci-dessus)." ; \
 	elif [ "$(SERVICE)" = "uptime-kuma" ]; then \
+		./scripts/uptime-kuma-trust-proxy.sh \
+			|| echo "Attention : trust proxy Uptime Kuma non configuré (voir les messages ci-dessus)." ; \
 		./scripts/uptime-kuma-admin.sh \
 			|| echo "Attention : compte admin Uptime Kuma non créé (voir les messages ci-dessus)." ; \
 		if [ "$$(docker inspect -f '{{.State.Running}}' uptime-kuma 2>/dev/null || echo false)" = "true" ]; then \

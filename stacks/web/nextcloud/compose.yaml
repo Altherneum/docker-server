@@ -21,9 +21,11 @@ x-nextcloud-env: &nextcloud-env
   REDIS_HOST: nextcloud-redis
   REDIS_HOST_PASSWORD: ${NEXTCLOUD_REDIS_PASSWORD}
   # Traefik termine le HTTPS : on lui fait confiance pour le protocole et
-  # l'adresse cliente. Les plages privées couvrent les réseaux Docker.
-  APACHE_DISABLE_REWRITE_IP: "1"
-  TRUSTED_PROXIES: "${NEXTCLOUD_TRUSTED_PROXIES:-172.16.0.0/12 10.0.0.0/8 192.168.0.0/16}"
+  # l'adresse cliente. Apache restaure l'IP cliente via mod_remoteip
+  # (RemoteIPHeader X-Real-IP + RemoteIPInternalProxy) : ne pas définir
+  # APACHE_DISABLE_REWRITE_IP, sinon les logs d'accès Apache gardent l'IP
+  # du conteneur Traefik.
+  TRUSTED_PROXIES: "${NEXTCLOUD_TRUSTED_PROXIES:-172.16.0.0/12 10.0.0.0/8 192.168.0.0/16 fd00::/8}"
   FORWARDED_FOR_HEADERS: "HTTP_X_FORWARDED_FOR"
   OVERWRITEPROTOCOL: "https"
   OVERWRITECLIURL: "https://cloud.${DOMAIN_NAME}${TLD}"
@@ -51,6 +53,10 @@ services:
       - nextcloud-html:/var/www/html
       # Configure l'e-mail admin et le mode cron au premier démarrage.
       - ./hooks:/docker-entrypoint-hooks.d:ro
+      # Le remoteip.conf de l'image ne liste que des plages IPv4 : ce fichier
+      # ajoute fd00::/8 pour que les clients IPv6 gardent leur vraie adresse
+      # dans les logs Apache.
+      - ./remoteip-ipv6.conf:/etc/apache2/conf-enabled/remoteip-ipv6.conf:ro
     networks:
       - proxy
       - nextcloud_internal

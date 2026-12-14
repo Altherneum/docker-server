@@ -8,6 +8,17 @@ tls:
     default:
       minVersion: VersionTLS12
 
+tcp:
+  # Transport utilisé par Traefik pour joindre Velocity. Le PROXY protocol
+  # transmet l'IP réelle du joueur au travers du proxy TCP (sans lui, Velocity
+  # voit l'IP du conteneur Traefik).
+  # Référencé par le label :
+  #   traefik.tcp.services.velocity.loadbalancer.serversTransport=proxy-protocol-v2@file
+  serversTransports:
+    proxy-protocol-v2:
+      proxyProtocol:
+        version: 2
+
 http:
   # Transport utilisé pour joindre nginx-mailcow en HTTPS avec son certificat
   # interne (auto-signé). Déclaré ici (provider file) : le provider Docker ne

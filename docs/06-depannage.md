@@ -142,6 +142,39 @@ L'alternative définitive est de rendre le dossier au même utilisateur :
 sudo chown -R "$(id -un):$(id -gn)" /opt/docker-server/stacks/web/php-site/src
 ```
 
+## `insufficient permission for adding an object to repository database`
+
+`/api/deploy` renvoie une erreur 500 et affiche :
+
+```text
+❌ Git update failed
+Exit code : 128
+error: insufficient permission for adding an object to repository database .git/objects
+fatal: failed to write object
+fatal: unpack-objects failed
+```
+
+Cause : le dépôt monté est écrit par deux utilisateurs différents. `/api/deploy`
+tourne en `apache` dans le conteneur, tandis qu'un `sudo make php-site-src`
+(ou un `git pull` en root) a créé des objets Git appartenant à `root`. `apache`
+ne peut plus écrire dans `.git/objects`, donc la mise à jour échoue.
+
+L'entrypoint du conteneur rend tout `/var/www/html` à `apache` à chaque
+démarrage. La réparation immédiate est donc :
+
+```sh
+sudo make restart-service SERVICE=php-site
+sudo make logs-service SERVICE=php-site   # doit afficher « dépôt du site remis à apache »
+```
+
+Puis relancer le déploiement. `make php-site-src` exécute désormais Git dans le
+conteneur en tant qu'apache quand celui-ci tourne, ce qui évite de recréer le
+problème.
+
+Ne pas lancer `git pull` en root dans `stacks/web/php-site/src` : utiliser
+`sudo make php-site-src`, `/api/deploy`, ou `docker exec -u apache -w
+/var/www/html php-site git pull --rebase`.
+
 ## `port is already allocated`
 
 Un autre programme utilise déjà le port `80`, `443` ou `25565`.
@@ -186,6 +219,40 @@ sudo make logs-service SERVICE=bot
 En mode `mc-online`, `AZURIOM_ADMIN_GAME_ID` est obligatoire au premier
 démarrage. Il doit contenir 32 caractères hexadécimaux, sans tirets. Vérifiez
 aussi `AZURIOM_ADMIN_PASSWORD` et les variables `AZURIOM_DB_*`.
+
+## Minecraft : le plugin reste à l'ancienne version
+
+Après un changement de `PLUGIN_VERSION` dans `.env`, `restart-service` ne
+suffit pas pour `mc-plugins` : il redémarre le conteneur existant, qui garde
+l'ancienne valeur de la variable. Utilisez `up-service`, qui recrée le
+conteneur avec le nouveau `.env` :
+
+```sh
+sudo make up-service SERVICE=mc-plugins
+sudo make up-service SERVICE=mc-hub
+sudo make up-service SERVICE=mc-skyblock
+```
+
+`up-service SERVICE=mc-plugins` attend la fin du téléchargement et échoue si
+`mc-plugins` sort en erreur. Vérifiez ensuite :
+
+```sh
+docker logs mc-plugins
+docker exec mc-hub ls -l /data/plugins/Plugin-*.jar
+```
+
+Si le JAR n'est toujours pas le bon :
+
+- `PLUGIN_VERSION` doit être le numéro de la release `v.<numéro>` (le numéro
+  de build GitHub Actions), pas la version Maven `1.0` ;
+- la release doit exister sur
+  <https://github.com/Altherneum/plugin/releases> ;
+- le plugin maison est toujours retéléchargé par `mc-plugins` ; si ce n'est
+  pas le cas, vérifiez que l'image a bien été reconstruite par `up-service`
+  (elle embarque `fetch-plugins.sh`).
+
+La procédure complète est dans
+[Minecraft](services/minecraft.md#rebuild-du-plugin-et-redémarrage).
 
 ## Forgejo : impossible de se connecter
 

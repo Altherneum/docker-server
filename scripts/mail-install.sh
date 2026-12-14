@@ -82,12 +82,21 @@ else
     fi
 
     tmp_render=$(mktemp "${TMPDIR:-/tmp}/mailcow-render.XXXXXX")
+    # IPv6 mailcow : utile pour que les clients SMTP/IMAP IPv6 ne passent pas
+    # par docker-proxy (qui masque leur adresse). Activé seulement si l'hôte a
+    # une IPv6 globale. Mailcow crée alors un réseau IPv6 en ULA (adresse IPv6
+    # locale, RFC 4193 : équivalent IPv6 d'une plage privée, jamais routée sur
+    # Internet) sur son propre réseau Docker.
+    ipv6_bool=false
+    if command -v ip >/dev/null 2>&1 && ip -6 addr show scope global 2>/dev/null | grep -q 'inet6 '; then
+        ipv6_bool=true
+    fi
     {
         printf 'MAILCOW_HOSTNAME=%s\n' "$(printf "'%s'" "$mailcow_hostname")"
         printf 'MAILCOW_TZ=%s\n' "$(printf "'%s'" "$mailcow_tz")"
         printf 'SKIP_CLAMD=%s\n' "$skip_clamd"
         printf 'COMPOSE_VERSION=native\n'
-        printf 'IPV6_BOOL=false\n'
+        printf 'IPV6_BOOL=%s\n' "$ipv6_bool"
         printf 'MAILCOW_DBPASS=%s\n' "$db_pass"
         printf 'MAILCOW_DBROOT=%s\n' "$db_root"
         printf 'MAILCOW_REDISPASS=%s\n' "$redis_pass"

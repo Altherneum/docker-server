@@ -17,6 +17,7 @@ La documentation complète pour débutants est dans [`docs/`](docs/README.md).
 | [Accès et URL](docs/04-acces-et-urls.md) | Toutes les adresses |
 | [DNS](docs/08-dns.md) | Domaine, sous-domaines et certificats HTTPS |
 | [Sauvegarde](docs/05-backup-restore.md) | `make backup` / `make restore` |
+| [Réinstallation](docs/09-reinstallation.md) | Tout nettoyer et réinstaller service par service |
 | [Dépannage](docs/06-depannage.md) | Erreurs fréquentes |
 | [Fiches services](docs/services/README.md) | Une fiche par service |
 
@@ -390,6 +391,8 @@ Mailcow garde son certificat interne et le timer réessaie. Pour forcer :
 - `sudo make up-service SERVICE=azuriom` : démarre un service ;
 - `sudo make rebuild-service SERVICE=bot` : reconstruit l'image sans cache puis recrée le service ;
 - `sudo make restart-service SERVICE=azuriom` : redémarre un service ;
+- `sudo make console SERVICE=mc-hub` : ouvre la console Minecraft via RCON ;
+- `sudo make cmd SERVICE=mc-hub CMD="op Altherneum"` : envoie une commande Minecraft via RCON ;
 - `sudo CONFIRM=yes make clean-service SERVICE=azuriom` : supprime un service ciblé, ses conteneurs et ses volumes exclusifs (**__DESTRUCTIF__**) ; pour `php-site`, supprime aussi le code monté (`stacks/web/php-site/src`).
 
 ### Liste complète
@@ -423,6 +426,7 @@ Mailcow garde son certificat interne et le timer réessaie. Pour forcer :
 - **__forgejo-runner__** : Vérifie que le runner Forgejo Actions est en ligne (automatique avec `up` / `up-service`)
 - **__forgejo-mirror__** : Importe les dépôts GitHub dans Forgejo, configure le miroir push et démarre la CI des dépôts importés (automatique avec `up` / `up-service`) ; options `--dry-run`, `--reset-stuck`, `--run-actions`, `--force`
 - **__uptime-kuma-admin__** : Crée le compte admin Uptime Kuma depuis .env (automatique avec `up` / `up-service`)
+- **__uptime-kuma-trust-proxy__** : Active Trust Proxy dans Uptime Kuma (automatique avec `up` / `up-service`)
 - **__uptime-kuma-docker-sync__** : Ajoute les moniteurs Docker manquants et configure la notification Discord dans Uptime Kuma (automatique avec `up` / `up-service` si Uptime Kuma tourne) ; mode détaillé avec `VERBOSE=1`
 - **__mail-install__** : Clone et configure Mailcow si absent
 - **__mail-setup__** : Installe, démarre et configure Mailcow en une commande
@@ -432,6 +436,7 @@ Mailcow garde son certificat interne et le timer réessaie. Pour forcer :
 - **__mail-cert-timer__** : Installe le timer systemd de synchro du certificat
 - **__mail-up__** : Démarre mailcow, installe le timer, synchronise le certificat et vérifie
 - **__mail-dkim__** : Crée/importe la clé DKIM et affiche le TXT DNS
+- **__mail-dkim-export__** : Exporte la clé DKIM actuelle dans `/opt/docker-server/backups/dkim/altherneum.fr.pem` (hôte, réinstallation)
 - **__mail-dkim-key__** : Pré-génère la clé DKIM avant l'installation de mailcow
 - **__mail-mailboxes__** : Crée les boîtes de base (admin, contact, root, ...)
 - **__mail-down__** : Arrête mailcow
@@ -444,10 +449,32 @@ Mailcow garde son certificat interne et le timer réessaie. Pour forcer :
 - **__rebuild-service__** : Reconstruit sans cache une image puis recrée un service (ex: make rebuild-service `SERVICE=bot`)
 - **__restart-service__** : Redémarre un service (ex: make restart-service `SERVICE=azuriom`)
 - **__logs-service__** : Suit les logs d'un service (ex: make logs-service `SERVICE=azuriom`)
+- **__console__** : Ouvre la console Minecraft via RCON (ex: make console `SERVICE=mc-hub`)
+- **__cmd__** : Envoie une commande Minecraft via RCON (ex: make cmd `SERVICE=mc-hub` `CMD="op Altherneum"`)
 - **__up-service__** : Démarre un service (ex: make up-service `SERVICE=azuriom`)
 - **__down-service__** : Arrête un service sans supprimer son conteneur (ex: `make down-service SERVICE=azuriom`)
 - **__ps-service__** : État d'un service (ex: make ps-service `SERVICE=azuriom`)
 - **__services__** : Liste tous les noms de services
+
+### Logs d'accès Traefik
+
+Les requêtes HTTP reçues par Traefik (sites, redirections HTTP vers HTTPS) sont
+écrites en JSON dans `/var/log/traefik/access.log`, dans le volume `traefik-logs`
+partagé avec fail2ban. `sudo make logs-service SERVICE=traefik` n'affiche que les
+logs internes de Traefik, pas les requêtes
+
+```sh
+# Dernières requêtes et nombre de lignes
+sudo docker exec fail2ban sh -c 'wc -l /var/log/traefik/access.log; tail -n 20 /var/log/traefik/access.log'
+
+# Suivre les requêtes en direct
+sudo docker exec -it fail2ban tail -f /var/log/traefik/access.log
+
+# Alternative sans passer par fail2ban
+sudo docker run --rm -v traefik-logs:/logs:ro alpine tail -n 50 /logs/access.log
+```
+
+Le trafic Minecraft TCP (`25565`) n'apparaît pas dans les access logs, qui ne couvrent que HTTP : voir les logs Velocity avec `sudo make logs-service SERVICE=velocity`
 
 ## Mise à jour
 
@@ -537,6 +564,13 @@ sudo make php-site-src      # git pull --rebase dans stacks/web/php-site/src
 `make up-service SERVICE=php-site`. `/api/deploy` fait le même `git pull` (voir
 `WEBSITE_GIT_DEPLOY`).
 
+Quand le conteneur `php-site` tourne, `make php-site-src` exécute Git **dans le
+conteneur en tant qu'apache** (et remet au passage les fichiers à apache). Sans
+cela, un pull en root crée des objets Git inscriptibles par root seulement et
+`/api/deploy` échoue avec `insufficient permission for adding an object to
+repository database`. Si ce message apparaît, `sudo make
+restart-service SERVICE=php-site` suffit : l'entrypoint rend le dépôt à apache.
+
 Le rebuild n'est utile que si l'image elle-même change (`Dockerfile`,
 `entrypoint.sh`, `apache.conf`) :
 
@@ -568,13 +602,28 @@ sudo make restart-service SERVICE=mc-hub
 ```
 
 `mc-plugins` est un conteneur d'initialisation (`restart: "no"`) : il s'arrête
-après le téléchargement, c'est normal. Pour tous les serveurs :
+après le téléchargement, c'est normal. `up-service` attend la fin du
+téléchargement et échoue si `mc-plugins` sort en erreur.
+
+> **Ne pas utiliser `make restart-service SERVICE=mc-plugins` après un
+> changement de `PLUGIN_VERSION`** : `restart-service` réutilise le conteneur
+> existant, donc l'ancienne valeur de la variable. Seul `up-service` recrée le
+> conteneur avec le nouveau `.env`. Pour tous les serveurs :
 
 ```sh
 for s in mc-hub mc-survie mc-creatif mc-anarchie mc-rpg mc-skyblock mc-opprison mc-test; do
     sudo make restart-service SERVICE=$s
 done
 ```
+
+`restart-service` ne redémarre que le service nommé. `make restart` (sans
+`-service`) redémarre **tous** les services. La valeur de `SERVICE` est un nom
+de service Compose (`mc-hub`), pas le nom de la stack (`minecraft`).
+
+Le plugin maison est toujours retéléchargé par `mc-plugins`, même si la
+release porte le même numéro. Les plugins officiels gardent leur cache. La
+procédure détaillée est dans
+[Minecraft](docs/services/minecraft.md#rebuild-du-plugin-et-redémarrage).
 
 Après un changement de version dans `.env` (`PLUGIN_VERSION`,
 `VIAVERSION_VERSION`, `MEMORY`…), utilisez `up-service` à la place de

@@ -9,7 +9,12 @@
 # Depuis octobre 2026, NetherNet est requis par les nouveaux clients Bedrock.
 # =============================================================================
 bedrock:
-  address: 0.0.0.0
+  # `::` : écoute en IPv6 et en IPv4 (double pile). Le réseau proxy Docker
+  # porte une adresse IPv6, donc les ports 19132/19133 publiés par Docker sont
+  # redirigés vers l'adresse IPv6 du conteneur : avec `0.0.0.0`, les joueurs
+  # Bedrock en IPv6 étaient refusés. La double pile garde aussi l'IP réelle
+  # des joueurs IPv4.
+  address: "::"
   port: 19132
   webrtc-port: 19133
   transport: both
@@ -72,6 +77,7 @@ advanced:
   # Exemple
   # resource-pack-urls:
   #   - "https://minecraft.__DOMAIN__/storage/zip/resourcePack.zip"
+  # Requiert Azuriom
   resource-pack-urls: []
   floodgate-key-file: key.pem
   java:

@@ -24,6 +24,8 @@ x-paper: &paper
   build:
     context: ./paper
     dockerfile: Dockerfile
+  # Limites Docker (RAM/CPU) ajoutées par service depuis .env, voir
+  # docs/services/minecraft.md#limites-cpu-et-ram.
   restart: unless-stopped
   # Ouvre stdin et alloue un TTY : Paper lit sa console via JLine, qui a
   # besoin des deux pour afficher le prompt « > » et recevoir les commandes.
@@ -94,6 +96,9 @@ services:
       dockerfile: Dockerfile
     image: velocity
     container_name: velocity
+    mem_limit: ${VELOCITY_MEM_LIMIT:-1G}
+    memswap_limit: ${VELOCITY_MEM_LIMIT:-1G}
+    cpus: ${VELOCITY_CPUS:-1}
     restart: unless-stopped
     environment:
       TZ: ${TZ}
@@ -139,6 +144,9 @@ services:
   mc-hub:
     <<: *paper
     container_name: mc-hub
+    mem_limit: ${MINECRAFT_MEM_LIMIT_HUB:-1536M}
+    memswap_limit: ${MINECRAFT_MEM_LIMIT_HUB:-1536M}
+    cpus: ${MINECRAFT_CPUS_HUB:-2}
     environment:
       <<: *paper-env
       SERVER_NAME: hub
@@ -152,6 +160,9 @@ services:
   mc-survie:
     <<: *paper
     container_name: mc-survie
+    mem_limit: ${MINECRAFT_MEM_LIMIT_SURVIE:-1536M}
+    memswap_limit: ${MINECRAFT_MEM_LIMIT_SURVIE:-1536M}
+    cpus: ${MINECRAFT_CPUS_SURVIE:-2}
     environment:
       <<: *paper-env
       SERVER_NAME: survie
@@ -165,6 +176,9 @@ services:
   mc-creatif:
     <<: *paper
     container_name: mc-creatif
+    mem_limit: ${MINECRAFT_MEM_LIMIT_CREATIF:-1536M}
+    memswap_limit: ${MINECRAFT_MEM_LIMIT_CREATIF:-1536M}
+    cpus: ${MINECRAFT_CPUS_CREATIF:-2}
     environment:
       <<: *paper-env
       SERVER_NAME: creatif
@@ -178,6 +192,9 @@ services:
   mc-anarchie:
     <<: *paper
     container_name: mc-anarchie
+    mem_limit: ${MINECRAFT_MEM_LIMIT_ANARCHIE:-1536M}
+    memswap_limit: ${MINECRAFT_MEM_LIMIT_ANARCHIE:-1536M}
+    cpus: ${MINECRAFT_CPUS_ANARCHIE:-2}
     environment:
       <<: *paper-env
       SERVER_NAME: anarchie
@@ -191,6 +208,9 @@ services:
   mc-rpg:
     <<: *paper
     container_name: mc-rpg
+    mem_limit: ${MINECRAFT_MEM_LIMIT_RPG:-1536M}
+    memswap_limit: ${MINECRAFT_MEM_LIMIT_RPG:-1536M}
+    cpus: ${MINECRAFT_CPUS_RPG:-2}
     environment:
       <<: *paper-env
       SERVER_NAME: rpg
@@ -204,6 +224,9 @@ services:
   mc-skyblock:
     <<: *paper
     container_name: mc-skyblock
+    mem_limit: ${MINECRAFT_MEM_LIMIT_SKYBLOCK:-1536M}
+    memswap_limit: ${MINECRAFT_MEM_LIMIT_SKYBLOCK:-1536M}
+    cpus: ${MINECRAFT_CPUS_SKYBLOCK:-2}
     environment:
       <<: *paper-env
       SERVER_NAME: skyblock
@@ -217,6 +240,9 @@ services:
   mc-opprison:
     <<: *paper
     container_name: mc-opprison
+    mem_limit: ${MINECRAFT_MEM_LIMIT_OPPRISON:-1536M}
+    memswap_limit: ${MINECRAFT_MEM_LIMIT_OPPRISON:-1536M}
+    cpus: ${MINECRAFT_CPUS_OPPRISON:-2}
     environment:
       <<: *paper-env
       SERVER_NAME: opprison
@@ -230,6 +256,9 @@ services:
   mc-test:
     <<: *paper
     container_name: mc-test
+    mem_limit: ${MINECRAFT_MEM_LIMIT_TEST:-1G}
+    memswap_limit: ${MINECRAFT_MEM_LIMIT_TEST:-1G}
+    cpus: ${MINECRAFT_CPUS_TEST:-1}
     environment:
       <<: *paper-env
       SERVER_NAME: test

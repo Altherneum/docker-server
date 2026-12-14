@@ -43,7 +43,9 @@ sudo make ps
 
 Pour la méthode manuelle (paquets, hardening) et la liste des conteneurs, voir
 [Installation](01-installation.md). Pour arrêter, redémarrer, sauvegarder ou
-restaurer, voir [Commandes](03-commandes.md).
+restaurer, voir [Commandes](03-commandes.md). Pour tout nettoyer et réinstaller
+service par service (en conservant la clé DKIM), voir
+[Réinstallation](09-reinstallation.md).
 
 ## Comprendre les adresses
 

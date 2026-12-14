@@ -150,6 +150,8 @@ ipv6_enabled=$(mailcow_get ENABLE_IPV6 | tr '[:upper:]' '[:lower:]')
 case "$ipv6_enabled" in
     true|yes|y|1)
         ipv6_network=$(mailcow_get IPV6_NETWORK)
+        # Valeur par défaut de mailcow : ULA (adresse IPv6 locale, RFC 4193,
+        # jamais routée sur Internet) interne au réseau Docker mailcow.
         [ -n "$ipv6_network" ] || ipv6_network="fd4d:6169:6c63:6f77::/64"
         case ",$api_allow," in
             *",$ipv6_network,"*) ;;

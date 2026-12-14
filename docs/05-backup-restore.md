@@ -32,10 +32,14 @@ suffisent et sont plus fiables.
 - `.env` et les fichiers `.htpasswd` (à copier manuellement dans un endroit
   sûr) ;
 - mailcow (il a sa propre procédure de sauvegarde) ;
-- la clé DKIM privée de mailcow : elle est dans Redis, incluse par
-  `backup_and_restore.sh` de mailcow mais pas dans une copie brute des volumes.
-  Exportez-la aussi avec `make mail-dkim` (mode `MAIL_CREATE_KEYS=no`) ou la
-  sauvegarde officielle mailcow ;
+- la clé DKIM privée de mailcow : elle est dans le Redis du conteneur
+  `redis-mailcow`, incluse par `backup_and_restore.sh` de mailcow mais pas dans
+  une copie brute des volumes. Exportez-la avec `sudo make mail-dkim-export` :
+  le script écrit le fichier sur l'hôte dans
+  `/opt/docker-server/backups/dkim/altherneum.fr.pem` (dossier `backups/` du
+  dépôt, ni conteneur ni volume Docker). `make mail-dkim` (mode
+  `MAIL_CREATE_KEYS=no`) ou la sauvegarde officielle mailcow fonctionnent
+  aussi ;
 - les logs, les certificats et les données temporaires ;
 - le cache et les sessions Redis de Nextcloud ;
 - les plugins Minecraft téléchargés (ils peuvent être retéléchargés).

@@ -84,6 +84,14 @@ sudo make php-site-env      # régénère src/.env depuis .env
 Le dossier `src` est un dépôt Git monté dans le conteneur. `make backup` ne
 l'archive pas : sauvegardez-le séparément ou poussez vos modifications dans Git.
 
+Quand le conteneur tourne, `make php-site-src` exécute Git dans le conteneur en
+tant qu'apache : les objets Git restent donc inscriptibles par `/api/deploy`.
+Un `git pull` lancé en root dans `src` casse cette propriété ; pour réparer :
+
+```sh
+sudo make restart-service SERVICE=php-site   # l'entrypoint remet le dépôt à apache
+```
+
 Pour mettre à jour le site, utilisez `/api/deploy` ou :
 
 ```sh

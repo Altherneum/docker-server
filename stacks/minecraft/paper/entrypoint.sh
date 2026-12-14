@@ -219,6 +219,46 @@ resource-pack-sha1=${RESOURCE_PACK_SHA1}
 max-world-size=29999984
 EOF
 
+# --- Sécurité mémoire -------------------------------------------------------
+# Le tas Java (-Xmx) doit rester sous la limite Docker (mem_limit), sinon le
+# noyau tue le conteneur (OOM) sans message clair dans les logs. On lit la
+# limite réelle du cgroup, cgroup v2 puis v1, et on avertit si le tas l'atteint.
+memory_to_bytes() {
+    printf '%s\n' "$1" | awk '
+        /^[0-9]+$/ { print $1; exit }
+        /^[0-9]+[kKmMgG]$/ {
+            n = substr($0, 1, length($0) - 1)
+            u = toupper(substr($0, length($0), 1))
+            if (u == "G") print n * 1073741824
+            else if (u == "M") print n * 1048576
+            else print n * 1024
+            exit
+        }
+        { print 0 }
+    '
+}
+
+container_memory_limit() {
+    if [ -r /sys/fs/cgroup/memory.max ]; then
+        cat /sys/fs/cgroup/memory.max
+    elif [ -r /sys/fs/cgroup/memory/memory.limit_in_bytes ]; then
+        cat /sys/fs/cgroup/memory/memory.limit_in_bytes
+    else
+        echo max
+    fi
+}
+
+LIMIT=$(container_memory_limit)
+case "$LIMIT" in
+    ''|max|*[!0-9]*) ;;
+    *)
+        if [ "$(memory_to_bytes "$MEMORY")" -ge "$LIMIT" ]; then
+            echo "AVERTISSEMENT : -Xmx${MEMORY} atteint la limite mémoire du conteneur." >&2
+            echo "Réduire MINECRAFT_MEMORY_* ou augmenter MINECRAFT_MEM_LIMIT_* dans .env." >&2
+        fi
+        ;;
+esac
+
 # JLine reste activé (valeur par défaut) : c'est lui qui lit les commandes
 # envoyées par `docker attach` et par le mode « Se rattacher au processus »
 # de Dockhand. Le désactiver avec -Dterminal.jline=false supprime toute

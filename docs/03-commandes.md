@@ -40,6 +40,7 @@ sudo make services      # liste les noms de services
 | `sudo make services` | Liste les noms de services |
 | `sudo make forgejo-admin` | Crée le compte admin Forgejo |
 | `sudo make uptime-kuma-admin` | Crée le compte admin Uptime Kuma (idempotent) |
+| `sudo make uptime-kuma-trust-proxy` | Active Trust Proxy dans Uptime Kuma (idempotent, automatique avec `up`) |
 | `sudo make uptime-kuma-docker-sync` | Ajoute les moniteurs Docker manquants et configure la notification Discord (idempotent) |
 | `sudo VERBOSE=1 make up-service SERVICE=nom` | Affiche le détail de la synchronisation Uptime Kuma (hôte, conteneurs déjà présents, notification) |
 | `sudo make forgejo-runner` | Vérifie que le runner Forgejo Actions est en ligne |
@@ -58,6 +59,7 @@ sudo make services      # liste les noms de services
 | `sudo make mail-webmail-url` | Rétablit le flux webmail mailcow (UI → `/SOGo/so`) |
 | `sudo make mail-up` | Démarre mailcow, installe le timer, synchronise le certificat et vérifie |
 | `sudo make mail-dkim` | Crée/importe la clé DKIM et affiche le TXT DNS |
+| `sudo make mail-dkim-export` | Exporte la clé DKIM actuelle dans `/opt/docker-server/backups/dkim/altherneum.fr.pem` (hôte, réinstallation) |
 | `sudo make mail-dkim-key` | Pré-génère la clé DKIM avant l'installation de mailcow |
 | `sudo make mail-mailboxes` | Crée les boîtes de base (admin, contact, root, ...) |
 | `sudo make mail-down` | Arrête mailcow |
@@ -78,6 +80,8 @@ affiche seulement une ligne de résumé.
 | `sudo make restart-service SERVICE=azuriom` | Redémarre un service |
 | `sudo make ps-service SERVICE=azuriom` | Affiche l'état d'un service |
 | `sudo make logs-service SERVICE=azuriom` | Suit les logs d'un service |
+| `sudo make console SERVICE=mc-hub` | Ouvre la console Minecraft interactive via RCON |
+| `sudo make cmd SERVICE=mc-hub CMD="op Altherneum"` | Envoie une commande Minecraft via RCON |
 | `sudo make down-service SERVICE=azuriom` | Arrête un service sans supprimer son conteneur |
 | `sudo CONFIRM=yes make clean-service SERVICE=azuriom` | Supprime le conteneur, ses volumes exclusifs et son code monté (`php-site`) |
 | `sudo CONFIRM=yes make down-clean-service SERVICE=azuriom` | Arrête puis supprime le service, ses volumes et son code monté (`php-site`) |
@@ -152,6 +156,43 @@ les uploads et `src/.env`. Le démarrage suivant reclone depuis
 reconstruit pas l'image et ne réapplique pas les variables de `.env`.
 Utiliser `up-service` par défaut, et `rebuild-service` uniquement si Docker
 semble réutiliser une image ou un cache obsolète.
+
+### Redémarrer un seul service
+
+Deux commandes à ne pas confondre :
+
+| Commande | Portée |
+|---|---|
+| `sudo make restart` | **tous** les services |
+| `sudo make restart-service SERVICE=mc-hub` | **uniquement** `mc-hub` |
+
+La variable s'écrit `SERVICE` en majuscules. Sa valeur est le nom du service
+Compose (`mc-hub`, `mc-survie`, `forgejo`, `traefik`…), pas le nom de la stack
+(`minecraft`, `proxy`…). `make services` donne la liste exacte.
+
+Si `restart-service` redémarre tout, vérifier que la commande lancée n'est pas
+`make restart` (sans `-service`) et que `SERVICE` n'est pas vide ou mal
+orthographié. Un nom inconnu est maintenant refusé avec
+`Erreur : service inconnu`.
+
+Pour un serveur Minecraft, `up-service` est souvent préférable à
+`restart-service` : il recrée le conteneur et applique les changements de
+`compose.yaml` et de `.env` :
+
+```sh
+sudo make up-service SERVICE=mc-hub
+```
+
+Pour redémarrer tous les serveurs Paper :
+
+```sh
+for s in mc-hub mc-survie mc-creatif mc-anarchie mc-rpg mc-skyblock mc-opprison mc-test; do
+    sudo make up-service SERVICE=$s
+done
+```
+
+Voir [Minecraft](services/minecraft.md#console-et-commandes) pour la console et
+[la mise à jour du plugin](services/minecraft.md#rebuild-du-plugin-et-redémarrage).
 
 Pour la procédure complète après un `git pull --rebase` (images de base,
 registres, Minecraft, Mailcow, ordre de redémarrage), voir

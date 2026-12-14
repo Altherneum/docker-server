@@ -99,9 +99,15 @@ Aucune compilation locale n'est nécessaire.
 sudo make uptime-kuma-admin
 ```
 
+Le réglage **Trust Proxy** (IP réelle des visiteurs dans les journaux) est
+activé automatiquement par `make up` et
+`make up-service SERVICE=uptime-kuma` (`make uptime-kuma-trust-proxy`).
+Il est stocké dans `kuma.db` : aucune action dans l'interface n'est nécessaire.
+
 Si vous démarrez directement avec `docker compose up -d`, lancez une fois
-`sudo make uptime-kuma-admin` puis `sudo make uptime-kuma-docker-sync` après le
-démarrage : ces scripts ne sont alors pas appelés automatiquement.
+`sudo make uptime-kuma-trust-proxy`, `sudo make uptime-kuma-admin` puis
+`sudo make uptime-kuma-docker-sync` après le démarrage : ces scripts ne sont
+alors pas appelés automatiquement.
 
 ## Surveiller les conteneurs Docker
 

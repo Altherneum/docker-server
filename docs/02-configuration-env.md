@@ -25,7 +25,7 @@ partir de `.env.example` par `sudo make init`.
 | `MAIL_ENABLED` | Ouvre les ports mail dans UFW | `true` |
 | `MAIL_CREATE_KEYS` | `yes` régénère la clé DKIM, `no` importe/conserve la clé (génération auto par `mail-setup` si aucune clé) | `no` |
 | `MAIL_DKIM_SELECTOR` | Préfixe du TXT DKIM | `dkim` |
-| `MAIL_DKIM_PRIVATE_KEY_FILE` | Clé privée PEM à importer | `/root/dkim.pem` |
+| `MAIL_DKIM_PRIVATE_KEY_FILE` | Clé privée PEM à importer (fichier de l'hôte, pas d'un conteneur) | `/opt/docker-server/backups/dkim/altherneum.fr.pem` |
 | `MAIL_DKIM_PRIVATE_KEY` | Variante inline de la clé PEM (une ligne, `\n`) | *(secret)* |
 | `MAILCOW_API_KEY` | Clé API mailcow (générée automatiquement) | *(secret)* |
 | `MAIL_MAILBOXES` | Boîtes de base créées par `make mail-mailboxes` | `admin,contact,root,postmaster,abuse` |
@@ -71,7 +71,7 @@ Ces valeurs ne peuvent pas être générées automatiquement :
 | `NEXTCLOUD_REDIS_VERSION` | Image Redis | `8-alpine` |
 | `NEXTCLOUD_ADMIN_USER` | Compte administrateur | `admin` |
 | `NEXTCLOUD_ADMIN_EMAIL` | E-mail de l'administrateur | `admin@monprojet.com` |
-| `NEXTCLOUD_TRUSTED_PROXIES` | Proxies de confiance Docker | `172.16.0.0/12 10.0.0.0/8 192.168.0.0/16` |
+| `NEXTCLOUD_TRUSTED_PROXIES` | Proxies de confiance Docker (IPv4 + `fd00::/8`) | `172.16.0.0/12 10.0.0.0/8 192.168.0.0/16 fd00::/8` |
 | `NEXTCLOUD_PHP_UPLOAD_LIMIT` | Taille maximale d'un fichier | `10G` |
 | `NEXTCLOUD_MAIL_HOST` | Hôte SMTP ; vide = e-mails désactivés | `mail.monprojet.com` |
 | `NEXTCLOUD_MAIL_USERNAME` | Boîte d'envoi | `cloud@monprojet.com` |

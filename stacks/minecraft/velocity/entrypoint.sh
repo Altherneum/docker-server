@@ -93,6 +93,44 @@ if [ -d /opt/plugins/velocity ]; then
     find /opt/plugins/velocity -maxdepth 1 -name '*.jar' -exec cp -f {} /data/plugins/ \;
 fi
 
+# --- Sécurité mémoire -------------------------------------------------------
+# Même contrôle que pour Paper : avertit si -Xmx atteint la limite du conteneur.
+memory_to_bytes() {
+    printf '%s\n' "$1" | awk '
+        /^[0-9]+$/ { print $1; exit }
+        /^[0-9]+[kKmMgG]$/ {
+            n = substr($0, 1, length($0) - 1)
+            u = toupper(substr($0, length($0), 1))
+            if (u == "G") print n * 1073741824
+            else if (u == "M") print n * 1048576
+            else print n * 1024
+            exit
+        }
+        { print 0 }
+    '
+}
+
+container_memory_limit() {
+    if [ -r /sys/fs/cgroup/memory.max ]; then
+        cat /sys/fs/cgroup/memory.max
+    elif [ -r /sys/fs/cgroup/memory/memory.limit_in_bytes ]; then
+        cat /sys/fs/cgroup/memory/memory.limit_in_bytes
+    else
+        echo max
+    fi
+}
+
+LIMIT=$(container_memory_limit)
+case "$LIMIT" in
+    ''|max|*[!0-9]*) ;;
+    *)
+        if [ "$(memory_to_bytes "$MEMORY")" -ge "$LIMIT" ]; then
+            echo "AVERTISSEMENT : -Xmx${MEMORY} atteint la limite mémoire du conteneur." >&2
+            echo "Réduire VELOCITY_MEMORY ou augmenter VELOCITY_MEM_LIMIT dans .env." >&2
+        fi
+        ;;
+esac
+
 exec java \
     -Xms"${MEMORY}" -Xmx"${MEMORY}" \
     -XX:+UseG1GC -XX:G1HeapRegionSize=4M -XX:+ParallelRefProcEnabled \

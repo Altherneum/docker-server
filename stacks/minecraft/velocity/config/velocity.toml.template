@@ -5,8 +5,9 @@ motd = "__MOTD__"
 show-max-players = 500
 online-mode = __ONLINE_MODE__
 force-key-authentication = __ONLINE_MODE__
-# Traefik termine le TCP sur 25565 : Velocity voit l'IP du conteneur Traefik,
-# pas celle du joueur. Laisser false, sinon tous les joueurs Java sont kickés.
+# Traefik transmet l'IP réelle du joueur via le PROXY protocol v2
+# (serversTransport proxy-protocol-v2) : Velocity doit l'accepter, sinon
+# toutes les connexions Java sont rejetées.
 prevent-client-proxy-connections = false
 player-info-forwarding-mode = "modern"
 forwarding-secret-file = "forwarding.secret"
@@ -58,7 +59,7 @@ compression-level = -1
 login-ratelimit = 3000
 connection-timeout = 5000
 read-timeout = 30000
-haproxy-protocol = false
+haproxy-protocol = true
 tcp-fast-open = false
 bungee-plugin-message-channel = true
 show-ping-requests = false

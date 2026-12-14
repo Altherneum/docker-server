@@ -33,6 +33,12 @@ services:
       FORGEJO__security__INSTALL_LOCK: "true"
       FORGEJO__security__SECRET_KEY: ${FORGEJO_SECRET_KEY}
       FORGEJO__security__INTERNAL_TOKEN: ${FORGEJO_INTERNAL_TOKEN}
+      # Derrière Traefik : accepter X-Forwarded-For depuis les réseaux Docker
+      # (sinon les journaux enregistrent l'IP du conteneur Traefik).
+      # 127.0.0.0/8 et ::1/128 = boucle locale IPv4/IPv6 ; 172.16.0.0/12 =
+      # réseaux Docker IPv4 ; fd00::/8 = adresses IPv6 locales (ULA, RFC 4193)
+      # des réseaux Docker, jamais routées sur Internet.
+      FORGEJO__security__REVERSE_PROXY_TRUSTED_PROXIES: "127.0.0.0/8,::1/128,172.16.0.0/12,fd00::/8"
       FORGEJO__oauth2__JWT_SECRET: ${FORGEJO_OAUTH2_JWT_SECRET}
 
       FORGEJO__service__DISABLE_REGISTRATION: "true"

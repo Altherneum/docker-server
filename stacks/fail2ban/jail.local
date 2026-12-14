@@ -1,18 +1,26 @@
 [DEFAULT]
-# Ne jamais bannir le réseau Docker ni la boucle locale.
-ignoreip = 127.0.0.1/8 ::1 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16
+# Ne jamais bannir la boucle locale (127.0.0.1/8 et ::1), les réseaux privés
+# IPv4 ni les réseaux Docker IPv6. fd00::/8 couvre les ULA (adresses IPv6
+# locales, RFC 4193 : équivalent IPv6 des plages privées, jamais routées sur
+# Internet) : réseau proxy fd00:1:1::/64, réseau mailcow fd4d:…, etc. Sans
+# cela, un conteneur ou une requête en rebouclage peut être banni et couper
+# tout le trafic IPv6.
+ignoreip = 127.0.0.1/8 ::1 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 fd00::/8
 backend = polling
 
 # Bannissement IPv4 et IPv6.
 #
-# - DOCKER-USER : trafic IPv4 DNAT'é par Docker (web et Minecraft publiés).
-# - INPUT : trafic IPv6 publié par Docker (docker-proxy) et services de l'hôte.
+# DOCKER-USER est la seule chaîne traversée par le trafic publié par Docker
+# (web et Minecraft) : Docker le DNAT'é vers les conteneurs, puis le noyau
+# passe par FORWARD -> DOCKER-USER, en IPv4 comme en IPv6. L'action `iptables`
+# bascule toute seule sur `ip6tables` pour une adresse IPv6
+# (sections [Init?family=inet6]) et utilise le rejet icmp6.
 #
-# L'action `iptables` bascule toute seule sur `ip6tables` pour une adresse
-# IPv6 (sections [Init?family=inet6]) et utilise le rejet icmp6.
-# Sans `INPUT`, un bannissement IPv6 serait posé dans DOCKER-USER et ne
-# bloquerait pas le web, qui arrive par docker-proxy.
-action = iptables[type=allports, chain="DOCKER-USER,INPUT"]
+# Une seule chaîne est acceptée par action : avec `chain="DOCKER-USER,INPUT"`
+# fail2ban exécute `ip6tables -I DOCKER-USER,INPUT`, échoue
+# (« No chain/target/match by that name ») et ne pose aucun bannissement.
+# La jail SSH de l'hôte garde sa propre action sur `INPUT`.
+action = iptables[type=allports, chain=DOCKER-USER]
 
 bantime = 24h
 findtime = 24h

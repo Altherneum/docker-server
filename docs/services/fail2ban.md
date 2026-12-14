@@ -78,8 +78,11 @@ Cela supprime le volume `fail2ban-data` (base des bannissements).
 ### Traefik et conteneurs
 
 - Lit `/var/log/traefik/access.log`.
-- Bannit dans `DOCKER-USER` (trafic IPv4 DNAT'é par Docker) et `INPUT`
-  (trafic IPv6 publié via `docker-proxy`), pour les deux familles d'adresses.
+- Bannit dans la chaîne `DOCKER-USER`, traversée par tout le trafic publié par
+  Docker (web et Minecraft), en IPv4 comme en IPv6 : Docker DNAT'é vers les
+  conteneurs puis `FORWARD` -> `DOCKER-USER`. L'action bascule seule sur
+  `ip6tables` pour une adresse IPv6. Une action n'accepte qu'une seule chaîne :
+  `chain="DOCKER-USER,INPUT"` échoue et ne pose aucun bannissement.
 - La jail `traefik-env` ignore les requêtes destinées à `dockhand.<domaine>` :
   consulter un `.env` depuis Dockhand ne déclenche pas de bannissement.
 - `5` erreurs en `24 h` donnent un bannissement de `24 h`.

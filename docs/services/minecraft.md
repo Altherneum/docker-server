@@ -40,6 +40,37 @@ mc.supername.fr:19132          (Bedrock)
 survie.supername.fr:25565      (accès direct)
 ```
 
+## IP réelle des joueurs
+
+Traefik termine le TCP sur `25565` : sans mécanisme dédié, Velocity voit
+l'adresse du conteneur Traefik (`172.18.0.x`) au lieu de celle du joueur.
+
+Le dépôt active le **PROXY protocol v2** :
+
+- Traefik envoie l'en-tête via le `serversTransport` `proxy-protocol-v2@file`,
+  déclaré dans `stacks/proxy/templates/dynamic/dynamic.yml.template` ;
+- Velocity l'accepte avec `haproxy-protocol = true`.
+
+Après modification, recréez les deux conteneurs **ensemble** (sinon les
+connexions Java échouent entre les deux redémarrages) :
+
+```sh
+sudo docker compose --env-file .env up -d --build traefik velocity
+```
+
+Vérification : les logs Velocity et Paper affichent l'adresse du joueur
+(`enable-player-address-logging = true`). Le transfert moderne de Velocity
+propage aussi cette adresse aux serveurs Paper.
+
+Le trafic Bedrock (Geyser, ports `19132` et `19133`) arrive directement au
+conteneur `velocity` : il n'est pas concerné par Traefik. Comme le réseau proxy
+Docker possède une adresse IPv6, Docker redirige ces ports publiés vers
+l'adresse IPv6 du conteneur. Geyser écoute donc sur `::` (double pile
+IPv4/IPv6, `stacks/minecraft/velocity/config/geyser.yml.template`) : avec
+`0.0.0.0`, les joueurs Bedrock en IPv6 étaient refusés. `::` est l'adresse
+IPv6 non spécifiée : elle écoute sur toutes les interfaces des deux familles,
+ce qui conserve aussi l'IP réelle des joueurs IPv4.
+
 ## Mots de passe
 
 Les joueurs n'ont pas de mot de passe à saisir dans le jeu.
@@ -59,8 +90,12 @@ les joueurs.
 | `MINECRAFT_PORT` | Port Java exposé par Traefik (`25565`) |
 | `MINECRAFT_LEVEL_NAME` | Nom du monde par défaut |
 | `MINECRAFT_MAX_PLAYERS` | Nombre maximum de joueurs |
-| `MINECRAFT_MEMORY_*` | RAM allouée à chaque serveur Paper |
-| `VELOCITY_MEMORY` | RAM allouée au proxy |
+| `MINECRAFT_MEMORY_*` | Tas Java (`-Xmx`) de chaque serveur Paper |
+| `MINECRAFT_MEM_LIMIT_*` | Limite RAM Docker de chaque serveur Paper |
+| `MINECRAFT_CPUS_*` | Nombre de cœurs CPU maximum par serveur Paper |
+| `VELOCITY_MEMORY` | Tas Java (`-Xmx`) du proxy |
+| `VELOCITY_MEM_LIMIT` | Limite RAM Docker du proxy |
+| `VELOCITY_CPUS` | Nombre de cœurs CPU maximum du proxy |
 | `VELOCITY_SECRET` | Secret Velocity / Paper |
 | `VELOCITY_ONLINE_MODE` | `true` premium, `false` hors-ligne |
 | `VELOCITY_MOTD` | Message affiché dans la liste des serveurs (`\n` pour un saut de ligne) |
@@ -78,8 +113,48 @@ le bot de ce serveur.
 Les variables `MINECRAFT_MEMORY_HUB`, `MINECRAFT_MEMORY_SURVIE`,
 `MINECRAFT_MEMORY_CREATIF`, `MINECRAFT_MEMORY_ANARCHIE`,
 `MINECRAFT_MEMORY_RPG`, `MINECRAFT_MEMORY_SKYBLOCK`,
-`MINECRAFT_MEMORY_OPPRISON` et `MINECRAFT_MEMORY_TEST` règlent la mémoire de
-chaque serveur.
+`MINECRAFT_MEMORY_OPPRISON` et `MINECRAFT_MEMORY_TEST` règlent le tas Java de
+chaque serveur, pas la limite du conteneur (voir la section suivante).
+
+## Limites CPU et RAM
+
+Deux réglages distincts coexistent et ne doivent pas être confondus :
+
+| Réglage | Variables | Effet |
+|---|---|---|
+| Tas Java | `MINECRAFT_MEMORY_*`, `VELOCITY_MEMORY` | `-Xms`/`-Xmx` passés à la JVM |
+| Limite RAM | `MINECRAFT_MEM_LIMIT_*`, `VELOCITY_MEM_LIMIT` | `mem_limit` Docker : plafond du conteneur |
+| Limite CPU | `MINECRAFT_CPUS_*`, `VELOCITY_CPUS` | `cpus` Docker : nombre de cœurs maximum |
+
+La limite Docker doit rester **au-dessus** du tas Java : métaspace, code cache,
+threads, buffers réseau et I/O direct s'ajoutent au tas. Repère : `1G` de tas →
+`1536M` de conteneur, `512M` de tas → `1G`. Si `-Xmx` atteint la limite du
+conteneur, le noyau tue le processus (OOM) et l'entrypoint affiche un
+avertissement au démarrage.
+
+| Serveur | Limite RAM | CPU |
+|---|---|---|
+| `mc-hub`, `mc-survie`, `mc-creatif`, `mc-anarchie`, `mc-rpg`, `mc-skyblock`, `mc-opprison` | `MINECRAFT_MEM_LIMIT_*=1536M` | `MINECRAFT_CPUS_*=2` |
+| `mc-test` | `MINECRAFT_MEM_LIMIT_TEST=1G` | `MINECRAFT_CPUS_TEST=1` |
+| `velocity` | `VELOCITY_MEM_LIMIT=1G` | `VELOCITY_CPUS=1` |
+
+`memswap_limit` est fixé à la même valeur que `mem_limit` : les serveurs ne
+touchent pas au swap de l'hôte. `mc-plugins`, conteneur d'initialisation
+éphémère, reste sans limite.
+
+Modifier une valeur puis recréer le conteneur (une limite ne s'applique qu'à la
+recréation, pas à un simple `restart`) :
+
+```sh
+sudo make down-service SERVICE=mc-survie
+sudo make up-service SERVICE=mc-survie
+```
+
+Vérifier les valeurs réellement appliquées :
+
+```sh
+docker inspect -f '{{.Name}} RAM={{.HostConfig.Memory}} NanoCPUs={{.HostConfig.NanoCpus}}' mc-survie velocity
+```
 
 ## Démarrer
 
@@ -119,6 +194,102 @@ sudo make stop SERVICE=mc-skyblock
 sudo make stop SERVICE=mc-opprison
 sudo make stop SERVICE=mc-test
 ```
+
+## Console et commandes
+
+Le terminal proposé par Dockhand ouvre par défaut un **shell dans le conteneur**
+(`sh`, `ash`…), pas la console du serveur Minecraft. Une commande comme `op`
+tapée directement dans ce shell est donc interprétée par Alpine et échoue.
+
+La méthode fiable est **RCON** : chaque serveur Paper a RCON activé
+(`enable-rcon=true`) sur le port `${RCON_PORT}` de son conteneur.
+L'image Paper embarque `rcon-cli`, donc aucun port n'est publié sur l'hôte.
+
+### Console interactive (recommandé)
+
+Depuis l'hôte :
+
+```sh
+sudo make console SERVICE=mc-hub
+```
+
+Ou directement :
+
+```sh
+sudo docker exec -it mc-hub sh -c \
+  'exec rcon-cli --host 127.0.0.1 --port "$RCON_PORT" --password "$MINECRAFT_RCON_PASSWORD"'
+```
+
+Taper les commandes sans le `/` (`op Altherneum`, `say Bonjour`,
+`whitelist add Altherneum`), puis Entrée. `exit` ferme la console RCON.
+`Ctrl+C` interrompt seulement `rcon-cli`, **pas le serveur**.
+
+### Une seule commande
+
+```sh
+sudo make cmd SERVICE=mc-hub CMD="op Altherneum"
+```
+
+Ou directement :
+
+```sh
+sudo docker exec mc-hub sh -c \
+  'rcon-cli --host 127.0.0.1 --port "$RCON_PORT" --password "$MINECRAFT_RCON_PASSWORD" -- "op Altherneum"'
+```
+
+### Depuis Dockhand
+
+1. Ouvrir Dockhand, puis `Shell` dans la barre latérale (ou le bouton
+   `Terminal` d'un conteneur) ;
+2. sélectionner le serveur, par exemple `mc-hub` ;
+3. laisser le mode **`Shell (exec)`** (et non « Se rattacher au processus ») ;
+4. lancer la console RCON :
+
+```sh
+rcon-cli --host 127.0.0.1 --port "$RCON_PORT" --password "$MINECRAFT_RCON_PASSWORD"
+```
+
+Le shell `exec` accepte la saisie ; c'est le mode à utiliser. `Ctrl+C` y
+interrompt `rcon-cli` sans toucher au serveur.
+
+### Pourquoi pas `docker attach` ?
+
+`docker attach` et le mode « Se rattacher au processus » dépendent du TTY et de
+JLine. Selon le terminal (navigateur, Dockhand, SSH), la saisie peut rester
+invisible et `Ctrl+P` `Ctrl+Q` peut ne pas détacher. `Ctrl+C`, lui, envoie un
+signal au serveur et peut l'arrêter.
+
+Ces réglages restent en place pour les cas où l'attache fonctionne :
+
+```yaml
+stdin_open: true
+tty: true
+```
+
+Ils sont dans `stacks/minecraft/compose.yaml` (ancre `x-paper`), et
+`entrypoint.sh` ne désactive plus JLine (`-Dterminal.jline=false` supprimé).
+Après modification, il faut **recréer** les conteneurs :
+
+```sh
+sudo make up-service SERVICE=mc-hub
+```
+
+Remplacer `mc-hub` par le serveur voulu (`mc-survie`, `mc-creatif`,
+`mc-anarchie`, `mc-rpg`, `mc-skyblock`, `mc-opprison`, `mc-test`).
+
+### Différence entre les commandes
+
+| Commande | Effet |
+|---|---|
+| `sudo make console SERVICE=mc-hub` | console Minecraft interactive via RCON |
+| `sudo make cmd SERVICE=mc-hub CMD="..."` | une commande Minecraft via RCON |
+| `sudo docker attach mc-hub` | attach direct (dépend du terminal, voir ci-dessus) |
+| `sudo docker exec -it mc-hub sh` | shell Linux **dans** le conteneur |
+| `sudo make logs-service SERVICE=mc-hub` | logs uniquement, sans saisie |
+
+RCON reste interne au réseau Docker (`MINECRAFT_RCON_PORT`, `25575`) et n'est
+pas publié sur l'hôte : `make console` et `make cmd` passent par `docker exec`,
+donc rien n'est exposé.
 
 ## Nettoyer
 
@@ -218,11 +389,133 @@ ils retéléchargent le fichier et mettent à jour le SHA-1.
 - Geyser et Floodgate pour Bedrock.
 
 Les plugins sont copiés dans un volume partagé. Pour les mettre à jour,
-relancez :
+relancez `mc-plugins`, puis redémarrez les serveurs Paper (voir
+[Rebuild du plugin et redémarrage](#rebuild-du-plugin-et-redémarrage)) :
 
 ```sh
 sudo make up-service SERVICE=mc-plugins
 ```
+
+## Rebuild du plugin et redémarrage
+
+Le plugin maison n'est pas construit par ce dépôt : il est publié par
+[Altherneum/plugin](https://github.com/Altherneum/plugin) et téléchargé par
+`mc-plugins`.
+
+En résumé, après avoir changé `PLUGIN_VERSION` dans `.env` :
+
+```sh
+sudo make up-service SERVICE=mc-plugins
+sudo make up-service SERVICE=mc-hub
+sudo make up-service SERVICE=mc-skyblock
+```
+
+`up-service` recrée les conteneurs avec le nouveau `.env`. Ne pas utiliser
+`restart-service` pour `mc-plugins` : il garde l'ancienne version.
+
+### 1. Publier une nouvelle version du plugin
+
+Pousser sur `main` déclenche la CI Maven : elle compile
+`target/plugin-1.0-fat.jar` et crée la release `v.<numéro>` avec ce fichier.
+Le numéro de release est le numéro de build GitHub Actions.
+
+Pour compiler localement :
+
+```sh
+cd ~/repo/plugin
+mvn -B package -Dbuild.version=81
+# jar : target/plugin-1.0-fat.jar
+```
+
+Pour tester avant la production :
+
+```sh
+./scripts/test-local.sh --server hub
+```
+
+### 2. Mettre à jour la version dans `.env`
+
+```dotenv
+PLUGIN_VERSION=81
+```
+
+`PLUGIN_VERSION` doit correspondre au tag `v.<numéro>` de la release.
+
+### 3. Télécharger le plugin dans le volume partagé
+
+```sh
+sudo make up-service SERVICE=mc-plugins
+```
+
+`mc-plugins` est un conteneur d'initialisation : il s'arrête après le
+téléchargement, c'est normal. Cette commande reconstruit aussi l'image
+`mc-plugins` si `stacks/minecraft/plugins/Dockerfile` ou `fetch-plugins.sh` a
+changé.
+
+> **Ne pas utiliser `restart-service SERVICE=mc-plugins`** : cette commande
+> redémarre le conteneur existant avec l'ancienne valeur de `PLUGIN_VERSION`.
+> Le nouveau numéro dans `.env` n'est pris en compte que par `up-service`, qui
+> recrée le conteneur. `make restart-service SERVICE=mc-plugins` est refusé
+> avec un message explicite.
+
+> **Cache** : le plugin maison est toujours retéléchargé, même si la release
+> porte le même numéro. Les plugins officiels (ViaVersion, Geyser…) gardent
+> leur cache `*.jar.tmp`.
+
+### 4. Redémarrer les serveurs Paper
+
+Chaque serveur recopie les JAR de `/opt/plugins/paper` vers
+`/data/plugins/` **au démarrage**. Il faut donc redémarrer le serveur, pas
+seulement `mc-plugins`.
+
+`up-service SERVICE=mc-plugins` attend la fin du téléchargement et échoue si
+`mc-plugins` sort en erreur. En cas d'échec, lire `docker logs mc-plugins` :
+le plus souvent la release `v.<PLUGIN_VERSION>` n'existe pas ou le numéro ne
+correspond pas au numéro de build GitHub Actions.
+
+Un seul serveur :
+
+```sh
+sudo make up-service SERVICE=mc-hub
+```
+
+Tous les serveurs Paper :
+
+```sh
+for s in mc-hub mc-survie mc-creatif mc-anarchie mc-rpg mc-skyblock mc-opprison mc-test; do
+    sudo make up-service SERVICE=$s
+done
+```
+
+`up-service` recrée le conteneur et applique aussi les changements de
+`compose.yaml` ou de `.env`. `restart-service` suffit si seul le JAR change et
+que le conteneur existe déjà :
+
+```sh
+sudo make restart-service SERVICE=mc-hub
+```
+
+### 5. Vérifier
+
+```sh
+docker exec mc-hub ls -l /data/plugins/Plugin-*.jar
+```
+
+En jeu, le tab affiche `Plugin : <version> (<date>)` : si la date ne change
+pas, le JAR n'a pas été remplacé.
+
+### Si l'image Paper change
+
+Pour un changement de `Dockerfile`, d'`entrypoint.sh`, de configuration ou de
+carte :
+
+```sh
+sudo make paper-base
+sudo make up-service SERVICE=mc-hub
+```
+
+`make up-service` reconstruit l'image Paper si nécessaire et recrée le
+conteneur. Les mondes restent dans les volumes `mc-*-data`.
 
 ## Données partagées du plugin
 
