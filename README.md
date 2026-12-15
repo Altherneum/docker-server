@@ -184,7 +184,7 @@ sudo su -
 - Le HTTPS de `mail.<domaine>` passera par Traefik,
   - mais **la réception des e-mails dépend d'enregistrements DNS que Traefik ne crée pas** (MX, SPF, DKIM, DMARC, PTR).
 
-> À remplir au minimum : `DOMAIN_NAME`, `TLD` et `MAIL_ENABLED=true` dans `.env`.
+> À remplir au minimum : `DOMAIN_NAME` et `TLD` dans `.env` (`MAIL_ENABLED=true` par défaut).
 Rien à configurer côté certificat : Traefik fournit le certificat web et Mailcow
 le réutilise automatiquement pour SMTP/IMAP.
 
@@ -350,18 +350,24 @@ modifier :
 sudo make mail-mailboxes
 ```
 
-Par défaut, le script crée `admin@`, `contact@`, `root@`, `postmaster@` et
-`abuse@`. Les mots de passe sont générés et stockés dans `.env`
-(`MAILBOX_*_PASSWORD`). La liste est modifiable avec `MAIL_MAILBOXES`.
-
-Pour créer aussi les boîtes utilisées par les intégrations du dépôt, ajoutez :
+Par défaut, le script crée `admin@`, `contact@`, `root@`, `postmaster@`,
+`abuse@`, `noreply@`, `git@`, `cloud@`, `uptime@`, `dockhand@` et
+`fail2ban@`. Les mots de passe sont générés et stockés dans `.env`. La liste
+par défaut est :
 
 ```dotenv
-MAIL_MAILBOXES=admin,contact,root,postmaster,abuse,noreply,git,cloud
+MAIL_MAILBOXES=admin,contact,root,postmaster,abuse,noreply,git,cloud,uptime,dockhand,fail2ban
 ```
 
 `noreply` utilise `AZURIOM_MAIL_PASSWORD`, `git` utilise
-`FORGEJO_MAIL_PASSWORD` et `cloud` utilise `NEXTCLOUD_MAIL_PASSWORD`.
+`FORGEJO_MAIL_PASSWORD`, `cloud` utilise `NEXTCLOUD_MAIL_PASSWORD`, `uptime`
+utilise `UPTIME_KUMA_MAIL_PASSWORD`, `dockhand` utilise
+`DOCKHAND_MAIL_PASSWORD` et `fail2ban` utilise `FAIL2BAN_MAIL_PASSWORD`.
+
+Chaque stack dispose d'un switch SMTP actif par défaut dans `.env.example`
+(`AZURIOM_MAIL_ENABLED`, `FORGEJO_MAIL_ENABLED`, `NEXTCLOUD_MAIL_ENABLED`,
+`UPTIME_KUMA_MAIL_ENABLED`, `DOCKHAND_MAIL_ENABLED`, `FAIL2BAN_MAIL_ENABLED`).
+`make up` configure automatiquement le SMTP de chaque stack activée.
 
 > `admin@altherneum.fr` est une boîte mail. Le compte d'administration Mailcow
 > est `admin` (sans `@`), avec le mot de passe initial `moohoo`.
@@ -462,7 +468,7 @@ Mailcow garde son certificat interne et le timer réessaie. Pour forcer :
 - **__forgejo-mirror__** : Importe les dépôts GitHub dans Forgejo, configure le miroir push et démarre la CI des dépôts importés (automatique avec `up` / `up-service`) ; options `--dry-run`, `--reset-stuck`, `--run-actions`, `--force`
 - **__uptime-kuma-admin__** : Crée le compte admin Uptime Kuma depuis .env (automatique avec `up` / `up-service`)
 - **__uptime-kuma-trust-proxy__** : Active Trust Proxy dans Uptime Kuma (automatique avec `up` / `up-service`)
-- **__uptime-kuma-docker-sync__** : Ajoute les moniteurs Docker manquants et configure la notification Discord dans Uptime Kuma (automatique avec `up` / `up-service` si Uptime Kuma tourne) ; mode détaillé avec `VERBOSE=1`
+- **__uptime-kuma-docker-sync__** : Ajoute les moniteurs Docker manquants et configure les notifications Discord et SMTP dans Uptime Kuma (automatique avec `up` / `up-service` si Uptime Kuma tourne) ; mode détaillé avec `VERBOSE=1`
 - **__mail-install__** : Clone et configure Mailcow si absent
 - **__mail-setup__** : Installe, démarre et configure Mailcow en une commande
 - **__mail-integrate__** : Prépare l'override Traefik, le réseau et la clé API de mailcow
@@ -473,7 +479,7 @@ Mailcow garde son certificat interne et le timer réessaie. Pour forcer :
 - **__mail-dkim__** : Crée/importe la clé DKIM et affiche le TXT DNS
 - **__mail-dkim-export__** : Exporte la clé DKIM actuelle dans `/opt/docker-server/backups/dkim/altherneum.fr.pem` (hôte, réinstallation)
 - **__mail-dkim-key__** : Pré-génère la clé DKIM avant l'installation de mailcow
-- **__mail-mailboxes__** : Crée les boîtes de base (admin, contact, root, ...)
+- **__mail-mailboxes__** : Crée les boîtes par défaut (admin, contact, root, postmaster, abuse, noreply, git, cloud, uptime, dockhand, fail2ban)
 - **__mail-down__** : Arrête mailcow
 - **__mail-logs__** : Suit les logs de mailcow
 - **__clean__** : Supprime tous les conteneurs ET les volumes (**__DESTRUCTIF__**, `CONFIRM=yes`)
@@ -774,7 +780,7 @@ particularités de chaque service (Nextcloud, Forgejo, Azuriom, Minecraft…).
 - `mail-cert-timer` : Installe le timer systemd de synchro du certificat
 - `mail-dkim` : Crée/importe la clé DKIM et affiche le TXT DNS
 - `mail-dkim-key` : Pré-génère la clé DKIM avant l'installation de mailcow
-- `mail-mailboxes` : Crée les boîtes de base (admin, contact, root, ...)
+- `mail-mailboxes` : Crée les boîtes par défaut (admin, contact, root, postmaster, abuse, noreply, git, cloud, uptime, dockhand, fail2ban)
 - `mail-up` / `mail-down` : Gestion de Mailcow
 - `mail-logs` : Logs de Mailcow
 

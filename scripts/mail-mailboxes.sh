@@ -10,7 +10,10 @@
 #   - MAILBOX_<NOM>_PASSWORD pour les boîtes de base ;
 #   - AZURIOM_MAIL_PASSWORD pour noreply ;
 #   - FORGEJO_MAIL_PASSWORD pour git ;
-#   - NEXTCLOUD_MAIL_PASSWORD pour cloud.
+#   - NEXTCLOUD_MAIL_PASSWORD pour cloud ;
+#   - UPTIME_KUMA_MAIL_PASSWORD pour uptime ;
+#   - DOCKHAND_MAIL_PASSWORD pour dockhand ;
+#   - FAIL2BAN_MAIL_PASSWORD pour fail2ban.
 # S'ils sont vides, un mot de passe est généré et écrit dans .env.
 #
 # Usage : ./scripts/mail-mailboxes.sh
@@ -41,7 +44,7 @@ fi
 mail_api_add_domain "$domain" || mail_die "impossible de créer/vérifier le domaine $domain via l'API mailcow."
 
 mailboxes=$(env_get MAIL_MAILBOXES)
-[ -n "$mailboxes" ] || mailboxes="admin,contact,root,postmaster,abuse"
+[ -n "$mailboxes" ] || mailboxes="admin,contact,root,postmaster,abuse,noreply,git,cloud,uptime,dockhand,fail2ban"
 
 json_escape() {
     printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'
@@ -52,6 +55,9 @@ password_var_for() {
         noreply) printf 'AZURIOM_MAIL_PASSWORD\n' ;;
         git) printf 'FORGEJO_MAIL_PASSWORD\n' ;;
         cloud) printf 'NEXTCLOUD_MAIL_PASSWORD\n' ;;
+        uptime) printf 'UPTIME_KUMA_MAIL_PASSWORD\n' ;;
+        dockhand) printf 'DOCKHAND_MAIL_PASSWORD\n' ;;
+        fail2ban) printf 'FAIL2BAN_MAIL_PASSWORD\n' ;;
         *) printf 'MAILBOX_%s_PASSWORD\n' "$(printf '%s' "$1" | tr '[:lower:]' '[:upper:]' | sed 's/[.-]/_/g')" ;;
     esac
 }
@@ -132,4 +138,5 @@ if [ "$failed" -ne 0 ]; then
     exit 1
 fi
 printf 'Les mots de passe sont dans .env, variables MAILBOX_*_PASSWORD\n'
-printf '(ou AZURIOM/FORGEJO/NEXTCLOUD_MAIL_PASSWORD pour noreply, git et cloud).\n'
+printf '(ou AZURIOM/FORGEJO/NEXTCLOUD/UPTIME_KUMA/DOCKHAND/FAIL2BAN_MAIL_PASSWORD\n'
+printf 'pour noreply, git, cloud, uptime, dockhand et fail2ban).\n'

@@ -1,10 +1,12 @@
 #!/bin/sh
 # =============================================================================
-# Configure le canal de notifications Dockhand depuis .env.
+# Configure les canaux de notifications Dockhand depuis .env :
+# - Apprise (DOCKHAND_NOTIFICATION_WEBHOOK_URL) ;
+# - SMTP natif (DOCKHAND_MAIL_ENABLED et DOCKHAND_MAIL_*).
 # Appelé automatiquement par `make up` et `make up-service SERVICE=dockhand`.
 # Nécessite DOCKHAND_AUTO_NOTIFICATIONS=true dans .env.
-# Idempotent : met à jour le canal correspondant à l'URL ou au nom, puis
-# l'attache à l'environnement Docker local avec tous les événements actifs.
+# Idempotent : met à jour les canaux existants puis les attache à l'environnement
+# Docker local avec tous les événements actifs.
 # =============================================================================
 set -eu
 
@@ -28,8 +30,44 @@ WEBHOOK_URL=$(get_env DOCKHAND_NOTIFICATION_WEBHOOK_URL)
 NOTIFICATION_NAME=$(get_env DOCKHAND_NOTIFICATION_NAME)
 [ -n "$NOTIFICATION_NAME" ] || NOTIFICATION_NAME=Dockhand
 
-if [ -z "$WEBHOOK_URL" ] || [ "$WEBHOOK_URL" = "CHANGE_ME" ]; then
-    echo "→ notifications Dockhand non configurées : DOCKHAND_NOTIFICATION_WEBHOOK_URL est vide."
+SMTP_ENABLED=$(get_env DOCKHAND_MAIL_ENABLED)
+[ -n "$SMTP_ENABLED" ] || SMTP_ENABLED=true
+SMTP_HOST=$(get_env DOCKHAND_MAIL_HOST)
+SMTP_PORT=$(get_env DOCKHAND_MAIL_PORT)
+[ -n "$SMTP_PORT" ] || SMTP_PORT=587
+SMTP_SECURE=$(get_env DOCKHAND_MAIL_SECURE)
+[ -n "$SMTP_SECURE" ] || SMTP_SECURE=false
+SMTP_USERNAME=$(get_env DOCKHAND_MAIL_USERNAME)
+SMTP_PASSWORD=$(get_env DOCKHAND_MAIL_PASSWORD)
+SMTP_FROM=$(get_env DOCKHAND_MAIL_FROM)
+SMTP_TO=$(get_env DOCKHAND_MAIL_TO)
+SMTP_NOTIFICATION_NAME=$(get_env DOCKHAND_MAIL_NOTIFICATION_NAME)
+[ -n "$SMTP_NOTIFICATION_NAME" ] || SMTP_NOTIFICATION_NAME="Dockhand Email"
+
+APPRISE_CHANNEL=false
+if [ -n "$WEBHOOK_URL" ] && [ "$WEBHOOK_URL" != "CHANGE_ME" ]; then
+    APPRISE_CHANNEL=true
+fi
+
+SMTP_CHANNEL=false
+if [ "$SMTP_ENABLED" = "true" ] \
+    && [ -n "$SMTP_HOST" ] \
+    && [ -n "$SMTP_USERNAME" ] \
+    && [ -n "$SMTP_PASSWORD" ] \
+    && [ "$SMTP_PASSWORD" != "CHANGE_ME" ] \
+    && [ -n "$SMTP_FROM" ] \
+    && [ -n "$SMTP_TO" ]; then
+    case "$SMTP_PORT" in
+        ''|*[!0-9]*)
+            echo "Erreur : DOCKHAND_MAIL_PORT invalide : $SMTP_PORT." >&2
+            exit 1
+            ;;
+    esac
+    SMTP_CHANNEL=true
+fi
+
+if [ "$APPRISE_CHANNEL" != "true" ] && [ "$SMTP_CHANNEL" != "true" ]; then
+    echo "→ notifications Dockhand non configurées : webhook et SMTP vides ou désactivés."
     exit 0
 fi
 
@@ -94,122 +132,140 @@ while [ "$tries" -lt 30 ]; do
     tries=$((tries + 1))
     sleep 2
 done
-
-URL_SQL=$(sql_escape "$WEBHOOK_URL")
-NAME_SQL=$(sql_escape "$NOTIFICATION_NAME")
-
-# Retrouve le canal par URL (prioritaire) ou par nom pour rester idempotent.
-NOTIF_ID=$(docker exec "$CONTAINER" sqlite3 "$DATA_DB" \
-    "SELECT n.id FROM notification_settings n, json_each(n.config, '$.urls') u WHERE n.type = 'apprise' AND u.value = '$URL_SQL' ORDER BY n.id LIMIT 1;" \
-    2>/dev/null) || NOTIF_ID=
-if [ -z "$NOTIF_ID" ]; then
-    NOTIF_ID=$(docker exec "$CONTAINER" sqlite3 "$DATA_DB" \
-        "SELECT id FROM notification_settings WHERE type = 'apprise' AND name = '$NAME_SQL' ORDER BY id LIMIT 1;" \
-        2>/dev/null) || NOTIF_ID=
-fi
-
-NAME_JSON=$(json_escape "$NOTIFICATION_NAME")
-URL_JSON=$(json_escape "$WEBHOOK_URL")
-EVENTS_JSON=$(json_array "$ALL_EVENT_TYPES")
-
-if [ -n "$NOTIF_ID" ]; then
-    METHOD=PUT
-    API_PATH="/api/notifications/$NOTIF_ID"
-    BODY=$(printf '{"name":"%s","enabled":true,"config":{"urls":["%s"]},"eventTypes":%s}' \
-        "$NAME_JSON" "$URL_JSON" "$EVENTS_JSON")
-else
-    METHOD=POST
-    API_PATH="/api/notifications"
-    BODY=$(printf '{"type":"apprise","name":"%s","enabled":true,"config":{"urls":["%s"]},"eventTypes":%s}' \
-        "$NAME_JSON" "$URL_JSON" "$EVENTS_JSON")
-fi
-
-RESULT=$(docker exec "$CONTAINER" curl -sS \
-    -X "$METHOD" "http://127.0.0.1:3000$API_PATH" \
-    -H 'Content-Type: application/json' \
-    -d "$BODY" \
-    -w '\n%{http_code}' 2>&1) || {
-    echo "Erreur : configuration du canal de notifications Dockhand impossible." >&2
-    printf '%s\n' "$RESULT" >&2
-    exit 1
-}
-
-STATUS=$(printf '%s\n' "$RESULT" | tail -n 1)
-RESPONSE_BODY=$(printf '%s\n' "$RESULT" | sed '$d')
-
-case "$STATUS" in
-    200|201)
-        ;;
-    401|403)
-        echo "Attention : l'authentification Dockhand est déjà active ; notifications non configurées." >&2
-        echo "            Configurer le canal manuellement dans Settings > Notifications." >&2
-        exit 1
-        ;;
-    *)
-        echo "Erreur : configuration du canal de notifications impossible (HTTP $STATUS)." >&2
-        printf '%s\n' "$RESPONSE_BODY" >&2
-        exit 1
-        ;;
-esac
-
-# Après création, relit l'identifiant depuis la base.
-if [ -z "$NOTIF_ID" ]; then
-    NOTIF_ID=$(docker exec "$CONTAINER" sqlite3 "$DATA_DB" \
-        "SELECT n.id FROM notification_settings n, json_each(n.config, '$.urls') u WHERE n.type = 'apprise' AND u.value = '$URL_SQL' ORDER BY n.id LIMIT 1;" \
-        2>/dev/null) || NOTIF_ID=
-fi
-if [ -z "$NOTIF_ID" ]; then
-    echo "Erreur : le canal de notifications créé est introuvable." >&2
-    exit 1
-fi
-
-# Attache le canal à l'environnement local avec tous les événements.
 if [ -z "$ENV_ID" ]; then
     echo "Attention : environnement Docker local introuvable ; notifications d'environnement non liées." >&2
     echo "            Vérifier DOCKHAND_AUTO_LOCAL_ENV puis lancer make dockhand-local-env." >&2
     exit 1
 fi
 
-EVENTS_ENV_JSON=$(json_array "$ENV_EVENT_TYPES")
-LINK_COUNT=$(docker exec "$CONTAINER" sqlite3 "$DATA_DB" \
-    "SELECT COUNT(*) FROM environment_notifications WHERE environment_id = $ENV_ID AND notification_id = $NOTIF_ID;" \
-    2>/dev/null) || LINK_COUNT=0
-
-if [ "$LINK_COUNT" -gt 0 ]; then
-    LINK_METHOD=PUT
-    LINK_PATH="/api/environments/$ENV_ID/notifications/$NOTIF_ID"
-    LINK_BODY=$(printf '{"enabled":true,"eventTypes":%s}' "$EVENTS_ENV_JSON")
-else
-    LINK_METHOD=POST
-    LINK_PATH="/api/environments/$ENV_ID/notifications"
-    LINK_BODY=$(printf '{"notificationId":%s,"enabled":true,"eventTypes":%s}' \
-        "$NOTIF_ID" "$EVENTS_ENV_JSON")
-fi
-
-RESULT=$(docker exec "$CONTAINER" curl -sS \
-    -X "$LINK_METHOD" "http://127.0.0.1:3000$LINK_PATH" \
-    -H 'Content-Type: application/json' \
-    -d "$LINK_BODY" \
-    -w '\n%{http_code}' 2>&1) || {
-    echo "Erreur : liaison du canal de notifications à l'environnement local impossible." >&2
-    printf '%s\n' "$RESULT" >&2
-    exit 1
+api_call() {
+    api_method=$1
+    api_path=$2
+    api_body=$3
+    api_result=$(docker exec "$CONTAINER" curl -sS \
+        -X "$api_method" "http://127.0.0.1:3000$api_path" \
+        -H 'Content-Type: application/json' \
+        -d "$api_body" \
+        -w '\n%{http_code}' 2>&1) || {
+        echo "Erreur : configuration des notifications Dockhand impossible." >&2
+        printf '%s\n' "$api_result" >&2
+        exit 1
+    }
+    api_status=$(printf '%s\n' "$api_result" | tail -n 1)
+    api_response_body=$(printf '%s\n' "$api_result" | sed '$d')
+    case "$api_status" in
+        200|201)
+            ;;
+        401|403)
+            echo "Attention : l'authentification Dockhand est déjà active ; notifications non configurées." >&2
+            echo "            Configurer le canal manuellement dans Settings > Notifications." >&2
+            exit 1
+            ;;
+        *)
+            echo "Erreur : configuration des notifications Dockhand impossible (HTTP $api_status)." >&2
+            printf '%s\n' "$api_response_body" >&2
+            exit 1
+            ;;
+    esac
 }
 
-STATUS=$(printf '%s\n' "$RESULT" | tail -n 1)
-RESPONSE_BODY=$(printf '%s\n' "$RESULT" | sed '$d')
+link_notification() {
+    link_notif_id=$1
+    link_count=$(docker exec "$CONTAINER" sqlite3 "$DATA_DB" \
+        "SELECT COUNT(*) FROM environment_notifications WHERE environment_id = $ENV_ID AND notification_id = $link_notif_id;" \
+        2>/dev/null) || link_count=0
+    if [ "$link_count" -gt 0 ]; then
+        link_method=PUT
+        link_path="/api/environments/$ENV_ID/notifications/$link_notif_id"
+        link_body=$(printf '{"enabled":true,"eventTypes":%s}' "$(json_array "$ENV_EVENT_TYPES")")
+    else
+        link_method=POST
+        link_path="/api/environments/$ENV_ID/notifications"
+        link_body=$(printf '{"notificationId":%s,"enabled":true,"eventTypes":%s}' \
+            "$link_notif_id" "$(json_array "$ENV_EVENT_TYPES")")
+    fi
+    api_call "$link_method" "$link_path" "$link_body"
+}
 
-case "$STATUS" in
-    200|201)
-        echo "→ notifications Dockhand configurées : $NOTIFICATION_NAME, tous les événements actifs"
-        ;;
-    401|403)
-        echo "Attention : l'authentification Dockhand est déjà active ; notifications non configurées." >&2
+EVENTS_JSON=$(json_array "$ALL_EVENT_TYPES")
+
+if [ "$APPRISE_CHANNEL" = "true" ]; then
+    URL_SQL=$(sql_escape "$WEBHOOK_URL")
+    NAME_SQL=$(sql_escape "$NOTIFICATION_NAME")
+    NOTIF_ID=$(docker exec "$CONTAINER" sqlite3 "$DATA_DB" \
+        "SELECT n.id FROM notification_settings n, json_each(n.config, '$.urls') u WHERE n.type = 'apprise' AND u.value = '$URL_SQL' ORDER BY n.id LIMIT 1;" \
+        2>/dev/null) || NOTIF_ID=
+    if [ -z "$NOTIF_ID" ]; then
+        NOTIF_ID=$(docker exec "$CONTAINER" sqlite3 "$DATA_DB" \
+            "SELECT id FROM notification_settings WHERE type = 'apprise' AND name = '$NAME_SQL' ORDER BY id LIMIT 1;" \
+            2>/dev/null) || NOTIF_ID=
+    fi
+
+    NAME_JSON=$(json_escape "$NOTIFICATION_NAME")
+    URL_JSON=$(json_escape "$WEBHOOK_URL")
+    if [ -n "$NOTIF_ID" ]; then
+        api_call PUT "/api/notifications/$NOTIF_ID" \
+            "$(printf '{"name":"%s","enabled":true,"config":{"urls":["%s"]},"eventTypes":%s}' \
+                "$NAME_JSON" "$URL_JSON" "$EVENTS_JSON")"
+    else
+        api_call POST "/api/notifications" \
+            "$(printf '{"type":"apprise","name":"%s","enabled":true,"config":{"urls":["%s"]},"eventTypes":%s}' \
+                "$NAME_JSON" "$URL_JSON" "$EVENTS_JSON")"
+    fi
+
+    if [ -z "$NOTIF_ID" ]; then
+        NOTIF_ID=$(docker exec "$CONTAINER" sqlite3 "$DATA_DB" \
+            "SELECT n.id FROM notification_settings n, json_each(n.config, '$.urls') u WHERE n.type = 'apprise' AND u.value = '$URL_SQL' ORDER BY n.id LIMIT 1;" \
+            2>/dev/null) || NOTIF_ID=
+    fi
+    if [ -z "$NOTIF_ID" ]; then
+        echo "Erreur : le canal de notifications Apprise créé est introuvable." >&2
         exit 1
-        ;;
-    *)
-        echo "Erreur : liaison du canal de notifications impossible (HTTP $STATUS)." >&2
-        printf '%s\n' "$RESPONSE_BODY" >&2
+    fi
+    link_notification "$NOTIF_ID"
+    echo "→ notifications Dockhand configurées : $NOTIFICATION_NAME, tous les événements actifs"
+fi
+
+if [ "$SMTP_CHANNEL" = "true" ]; then
+    SMTP_NAME_SQL=$(sql_escape "$SMTP_NOTIFICATION_NAME")
+    SMTP_ID=$(docker exec "$CONTAINER" sqlite3 "$DATA_DB" \
+        "SELECT id FROM notification_settings WHERE type = 'smtp' AND name = '$SMTP_NAME_SQL' ORDER BY id LIMIT 1;" \
+        2>/dev/null) || SMTP_ID=
+
+    case "$SMTP_SECURE" in
+        true|1|yes|on) SMTP_SECURE_JSON=true ;;
+        *) SMTP_SECURE_JSON=false ;;
+    esac
+
+    SMTP_CONFIG=$(printf '{"host":"%s","port":%s,"secure":%s,"username":"%s","password":"%s","from_email":"%s","from_name":"Dockhand","to_emails":["%s"]}' \
+        "$(json_escape "$SMTP_HOST")" \
+        "$SMTP_PORT" \
+        "$SMTP_SECURE_JSON" \
+        "$(json_escape "$SMTP_USERNAME")" \
+        "$(json_escape "$SMTP_PASSWORD")" \
+        "$(json_escape "$SMTP_FROM")" \
+        "$(json_escape "$SMTP_TO")")
+
+    SMTP_NAME_JSON=$(json_escape "$SMTP_NOTIFICATION_NAME")
+    if [ -n "$SMTP_ID" ]; then
+        api_call PUT "/api/notifications/$SMTP_ID" \
+            "$(printf '{"name":"%s","enabled":true,"config":%s,"eventTypes":%s}' \
+                "$SMTP_NAME_JSON" "$SMTP_CONFIG" "$EVENTS_JSON")"
+    else
+        api_call POST "/api/notifications" \
+            "$(printf '{"type":"smtp","name":"%s","enabled":true,"config":%s,"eventTypes":%s}' \
+                "$SMTP_NAME_JSON" "$SMTP_CONFIG" "$EVENTS_JSON")"
+    fi
+
+    if [ -z "$SMTP_ID" ]; then
+        SMTP_ID=$(docker exec "$CONTAINER" sqlite3 "$DATA_DB" \
+            "SELECT id FROM notification_settings WHERE type = 'smtp' AND name = '$SMTP_NAME_SQL' ORDER BY id LIMIT 1;" \
+            2>/dev/null) || SMTP_ID=
+    fi
+    if [ -z "$SMTP_ID" ]; then
+        echo "Erreur : le canal de notifications SMTP créé est introuvable." >&2
         exit 1
-        ;;
-esac
+    fi
+    link_notification "$SMTP_ID"
+    echo "→ notification SMTP Dockhand configurée : $SMTP_NOTIFICATION_NAME, tous les événements actifs"
+fi

@@ -21,6 +21,7 @@ backend = polling
 # (« No chain/target/match by that name ») et ne pose aucun bannissement.
 # La jail SSH de l'hôte garde sa propre action sur `INPUT`.
 action = iptables[type=allports, chain=DOCKER-USER]
+         smtp-alert
 
 bantime = 24h
 findtime = 24h

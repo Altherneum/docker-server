@@ -101,7 +101,9 @@ sudo make ps
 
 `make up` construit les images manquantes, démarre tous les services, crée
 les comptes admin Forgejo et Uptime Kuma, puis ajoute les moniteurs Docker
-manquants et préconfigure la notification Discord dans Uptime Kuma.
+manquants et préconfigure les notifications Discord et SMTP dans Uptime Kuma.
+Dockhand et Fail2ban sont configurés automatiquement de la même manière, selon
+leurs switches `*_MAIL_ENABLED` dans `.env`.
 
 `make up` importe aussi les dépôts GitHub manquants dans Forgejo et démarre la
 CI des dépôts nouvellement importés. Un dépôt déjà présent n'est pas relancé
@@ -221,7 +223,7 @@ Toutes les commandes se lancent depuis la racine du dépôt.
 | Commande | Effet |
 |---|---|
 | `sudo make forgejo-admin` | Crée le compte admin Forgejo depuis `.env` |
-| `sudo make uptime-kuma-docker-sync` | Ajoute les moniteurs Docker manquants et configure la notification Discord |
+| `sudo make uptime-kuma-docker-sync` | Ajoute les moniteurs Docker manquants et configure les notifications Discord et SMTP |
 | `sudo CONFIRM=yes make azuriom-seed` | Réapplique les données de démonstration Azuriom |
 | `sudo make mail-install` | Clone et configure Mailcow si absent |
 | `sudo make mail-setup` | Installe, démarre et configure Mailcow en une commande |

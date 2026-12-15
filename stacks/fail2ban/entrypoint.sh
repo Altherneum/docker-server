@@ -64,6 +64,7 @@ port = ${FAIL2BAN_SSH_PORT:-22}
 backend = polling
 logpath = $log_path
 action = iptables[type=allports, chain=INPUT]
+         smtp-alert
 maxretry = ${FAIL2BAN_MAXRETRY:-3}
 findtime = ${FAIL2BAN_FINDTIME:-10m}
 bantime = ${FAIL2BAN_BANTIME:-1h}

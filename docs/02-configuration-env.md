@@ -22,13 +22,13 @@ partir de `.env.example` par `sudo make init`.
 | `BOT_URL` | URL du jar du bot Discord (obligatoire) | `<URL_DU_JAR>` |
 | `ACME_EMAIL` | E-mail Let's Encrypt | `admin@monprojet.com` |
 | `MAILCOW_DIR` | Dossier de mailcow (cloné automatiquement si absent) | `/opt/mailcow-dockerized` |
-| `MAIL_ENABLED` | Ouvre les ports mail dans UFW | `true` |
+| `MAIL_ENABLED` | Ouvre les ports mail dans UFW et active la synchro du certificat | `true` |
 | `MAIL_CREATE_KEYS` | `yes` régénère la clé DKIM, `no` importe/conserve la clé (génération auto par `mail-setup` si aucune clé) | `no` |
 | `MAIL_DKIM_SELECTOR` | Préfixe du TXT DKIM | `dkim` |
 | `MAIL_DKIM_PRIVATE_KEY_FILE` | Clé privée PEM à importer (fichier de l'hôte, pas d'un conteneur) | `/opt/docker-server/backups/dkim/altherneum.fr.pem` |
 | `MAIL_DKIM_PRIVATE_KEY` | Variante inline de la clé PEM (une ligne, `\n`) | *(secret)* |
 | `MAILCOW_API_KEY` | Clé API mailcow (générée automatiquement) | *(secret)* |
-| `MAIL_MAILBOXES` | Boîtes de base créées par `make mail-mailboxes` | `admin,contact,root,postmaster,abuse` |
+| `MAIL_MAILBOXES` | Boîtes créées par `make mail-mailboxes` | `admin,contact,root,postmaster,abuse,noreply,git,cloud,uptime,dockhand,fail2ban` |
 | `MAILBOX_*_PASSWORD` | Mots de passe des boîtes de base (générés) | *(secret)* |
 | `MAILCOW_IPV4_NETWORK` | Sous-réseau Docker mailcow sans `.0/24` | `172.30.1` |
 | `PROXY_NETWORK` | Réseau Docker de Traefik | `monprojet_proxy` |
@@ -46,6 +46,25 @@ Le certificat web `mail.<domaine>` est géré par Traefik. Le même certificat e
 copié automatiquement vers Mailcow pour SMTP/IMAP (timer systemd). Aucune API
 DNS n'est nécessaire.
 
+### Switches SMTP par stack
+
+Chaque stack capable d'envoyer des mails a son propre switch, actif par défaut :
+
+| Variable | Stack | Boîte |
+|---|---|---|
+| `AZURIOM_MAIL_ENABLED` | Azuriom | `noreply@` |
+| `FORGEJO_MAIL_ENABLED` | Forgejo | `git@` |
+| `NEXTCLOUD_MAIL_ENABLED` | Nextcloud | `cloud@` |
+| `UPTIME_KUMA_MAIL_ENABLED` | Uptime Kuma | `uptime@` |
+| `DOCKHAND_MAIL_ENABLED` | Dockhand | `dockhand@` |
+| `FAIL2BAN_MAIL_ENABLED` | Fail2ban | `fail2ban@` |
+
+Avec `false`, la stack concernée n'utilise pas le SMTP (Azuriom force
+`MAIL_MAILER=log`, Forgejo désactive son mailer, Nextcloud supprime les clés
+SMTP via son hook, Uptime Kuma et Dockhand ne configurent pas leur notification,
+Fail2ban n'envoie pas d'alerte). Voir la
+[fiche Mailcow](services/mailcow.md#configurer-les-stacks-pour-le-smtp).
+
 ## Valeurs à renseigner à la main
 
 Ces valeurs ne peuvent pas être générées automatiquement :
@@ -60,7 +79,6 @@ Ces valeurs ne peuvent pas être générées automatiquement :
 | `WEBSITE_DISCORD_WEBHOOK_VISIT` | Non | Discord : paramètres du serveur > intégrations > webhooks |
 | `MICROSOFT_CLIENT_ID` | Non | Microsoft Entra ID |
 | `MICROSOFT_CLIENT_SECRET` | Non | Microsoft Entra ID |
-| `NEXTCLOUD_MAIL_HOST` | Non | Hôte SMTP de mailcow ; vide = e-mails Nextcloud désactivés |
 | `UPTIME_KUMA_DISCORD_WEBHOOK_URL` | Non | Discord : paramètres du serveur > intégrations > webhooks |
 
 ## Nextcloud
@@ -73,7 +91,8 @@ Ces valeurs ne peuvent pas être générées automatiquement :
 | `NEXTCLOUD_ADMIN_EMAIL` | E-mail de l'administrateur | `admin@monprojet.com` |
 | `NEXTCLOUD_TRUSTED_PROXIES` | Proxies de confiance Docker (IPv4 + `fd00::/8`) | `172.16.0.0/12 10.0.0.0/8 192.168.0.0/16 fd00::/8` |
 | `NEXTCLOUD_PHP_UPLOAD_LIMIT` | Taille maximale d'un fichier | `10G` |
-| `NEXTCLOUD_MAIL_HOST` | Hôte SMTP ; vide = e-mails désactivés | `mail.monprojet.com` |
+| `NEXTCLOUD_MAIL_ENABLED` | Active l'envoi SMTP | `true` |
+| `NEXTCLOUD_MAIL_HOST` | Hôte SMTP mailcow | `mail.monprojet.com` |
 | `NEXTCLOUD_MAIL_USERNAME` | Boîte d'envoi | `cloud@monprojet.com` |
 
 Nextcloud ne peut être mis à jour que d'**une version majeure à la fois**.
@@ -93,6 +112,10 @@ Voir la [fiche Nextcloud](services/nextcloud.md#mettre-à-jour-nextcloud).
 | `DOCKHAND_AUTO_NOTIFICATIONS` | Configure automatiquement le canal de notifications | `true` |
 | `DOCKHAND_NOTIFICATION_WEBHOOK_URL` | URL du webhook de notifications (Apprise) | `discord://ID/TOKEN` |
 | `DOCKHAND_NOTIFICATION_NAME` | Nom affiché du canal de notifications | `Dockhand` |
+| `DOCKHAND_MAIL_ENABLED` | Active la notification SMTP | `true` |
+| `DOCKHAND_MAIL_HOST` | Hôte SMTP mailcow | `mail.monprojet.com` |
+| `DOCKHAND_MAIL_USERNAME` | Boîte d'envoi | `dockhand@monprojet.com` |
+| `DOCKHAND_MAIL_TO` | Destinataire des alertes | `admin@monprojet.com` |
 
 La clé `DOCKHAND_ENCRYPTION_KEY` ne doit pas être modifiée après le premier
 démarrage : elle déchiffre les identifiants et secrets stockés par Dockhand.
@@ -123,6 +146,10 @@ cet environnement. Voir la [fiche Dockhand](services/dockhand.md).
 | `UPTIME_KUMA_DISCORD_NOTIFICATION_NAME` | Nom de la notification dans Uptime Kuma | `Discord` |
 | `UPTIME_KUMA_DISCORD_DEFAULT` | Notification par défaut des nouveaux moniteurs | `true` |
 | `UPTIME_KUMA_DISCORD_APPLY_EXISTING` | Applique la notification aux moniteurs existants | `true` |
+| `UPTIME_KUMA_MAIL_ENABLED` | Active la notification SMTP automatique | `true` |
+| `UPTIME_KUMA_MAIL_HOST` | Hôte SMTP mailcow | `mail.monprojet.com` |
+| `UPTIME_KUMA_MAIL_USERNAME` | Boîte d'envoi | `uptime@monprojet.com` |
+| `UPTIME_KUMA_MAIL_TO` | Destinataire des alertes | `admin@monprojet.com` |
 
 Le compte admin est créé automatiquement par
 `scripts/uptime-kuma-admin.sh`, appelé par `make up` et
@@ -130,14 +157,26 @@ Le compte admin est créé automatiquement par
 Traefik : seul le login Uptime Kuma protège le dashboard.
 
 `scripts/uptime-kuma-docker-sync.sh` utilise ce compte pour ajouter l'hôte
-Docker, les moniteurs de conteneurs manquants et la notification Discord. Il
-est appelé par `make up`, par `make up-service SERVICE=uptime-kuma`, et par les
-autres `make up-service` lorsque Uptime Kuma tourne. Le webhook Discord est la
-seule valeur à renseigner dans `.env` : le nom du bot, le préfixe et le nom de
-la notification sont préconfigurés. Tant que le webhook est vide, aucune
-notification Discord n'est créée. Si le mot de passe admin est changé dans
-l'interface, reportez-le dans `UPTIME_KUMA_ADMIN_PASSWORD` pour ne pas casser
-la synchronisation. Voir la [fiche Uptime Kuma](services/uptime-kuma.md).
+Docker, les moniteurs de conteneurs manquants et les notifications Discord et
+SMTP. Il est appelé par `make up`, par
+`make up-service SERVICE=uptime-kuma`, et par les autres `make up-service`
+lorsque Uptime Kuma tourne. Le webhook Discord est la seule valeur Discord à
+renseigner dans `.env` : le nom du bot, le préfixe et le nom de la notification
+sont préconfigurés. La notification SMTP utilise la boîte `uptime@` créée par
+`make mail-mailboxes`. Si le mot de passe admin est changé dans l'interface,
+reportez-le dans `UPTIME_KUMA_ADMIN_PASSWORD` pour ne pas casser la
+synchronisation. Voir la [fiche Uptime Kuma](services/uptime-kuma.md).
+
+## Fail2ban
+
+| Variable | Rôle | Exemple |
+|---|---|---|
+| `FAIL2BAN_MAIL_ENABLED` | Active les alertes mail à chaque bannissement | `true` |
+| `FAIL2BAN_MAIL_HOST` | Hôte SMTP mailcow | `mail.monprojet.com` |
+| `FAIL2BAN_MAIL_USERNAME` | Boîte d'envoi | `fail2ban@monprojet.com` |
+| `FAIL2BAN_MAIL_TO` | Destinataire des alertes | `admin@monprojet.com` |
+
+Voir la [fiche fail2ban](services/fail2ban.md).
 
 ## Import GitHub (Forgejo et code-server)
 
@@ -222,10 +261,13 @@ Gardez les 32 caractères hexadécimaux, sans tirets.
 | Nextcloud / base | `NEXTCLOUD_DB_USER`, `NEXTCLOUD_DB_PASSWORD` | Base MariaDB |
 | Nextcloud / base | `NEXTCLOUD_DB_ROOT_PASSWORD` | Compte root MariaDB (dump de sauvegarde) |
 | Nextcloud / Redis | `NEXTCLOUD_REDIS_PASSWORD` | Cache, verrous et sessions Redis |
-| Nextcloud / mail | `NEXTCLOUD_MAIL_PASSWORD` | Boîte `cloud@` (optionnel) |
+| Nextcloud / mail | `NEXTCLOUD_MAIL_PASSWORD` | Boîte `cloud@` |
 | Dockhand | `DOCKHAND_HTTP_USER`, `DOCKHAND_HTTP_PASSWORD` | Protection HTTP Basic par Traefik, puis compte Dockhand |
 | Dockhand | `DOCKHAND_ENCRYPTION_KEY` | Chiffrement des identifiants Dockhand |
+| Dockhand / mail | `DOCKHAND_MAIL_PASSWORD` | Boîte `dockhand@` |
 | Uptime Kuma | `UPTIME_KUMA_ADMIN_USER`, `UPTIME_KUMA_ADMIN_PASSWORD` | Compte admin Uptime Kuma (pas de Basic Auth) |
+| Uptime Kuma / mail | `UPTIME_KUMA_MAIL_PASSWORD` | Boîte `uptime@` |
+| Fail2ban / mail | `FAIL2BAN_MAIL_PASSWORD` | Boîte `fail2ban@` |
 | Minecraft | `MINECRAFT_RCON_PASSWORD` | Administration RCON interne |
 | Minecraft | `VELOCITY_SECRET` | Liaison Velocity / serveurs Paper |
 

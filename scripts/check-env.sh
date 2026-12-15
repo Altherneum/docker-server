@@ -55,12 +55,11 @@ echo "TLD: ${TLD:-<vide>}"
 echo "DOMAIN: $DOMAIN"
 
 # Verify that mail variables exist but don't need to be validated here
-if grep -q "^AZURIOM_MAIL_HOST=" "$ENV_FILE"; then
-    echo "✓ AZURIOM_MAIL_HOST found"
-fi
-if grep -q "^FORGEJO_MAIL_HOST=" "$ENV_FILE"; then
-    echo "✓ FORGEJO_MAIL_HOST found"
-fi
+for stack in AZURIOM FORGEJO NEXTCLOUD UPTIME_KUMA DOCKHAND FAIL2BAN; do
+    if grep -q "^${stack}_MAIL_HOST=" "$ENV_FILE"; then
+        echo "✓ ${stack}_MAIL_HOST found"
+    fi
+done
 
 echo ""
 echo "=== All required variables present ==="

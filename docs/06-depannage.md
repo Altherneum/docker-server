@@ -390,7 +390,7 @@ après le démarrage du service pour détecter le nouveau conteneur. Quand rien
 n'a changé, elle doit afficher une seule ligne :
 
 ```text
-→ Uptime Kuma : 8 conteneur(s) détecté(s), aucun nouveau moniteur Docker, notification Discord à jour
+→ Uptime Kuma : 8 conteneur(s) détecté(s), aucun nouveau moniteur Docker, notification Discord à jour, notification SMTP à jour
 ```
 
 Pour le détail :

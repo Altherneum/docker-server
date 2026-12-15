@@ -61,7 +61,8 @@ utilisez un autre nom, par exemple `monprojet`.
 | `FORGEJO_ADMIN_PASSWORD` | Mot de passe admin |
 | `FORGEJO_HTTP_USER` | Identifiant HTTP Basic |
 | `FORGEJO_HTTP_PASSWORD` | Mot de passe HTTP Basic |
-| `FORGEJO_MAIL_*` | Configuration e-mail (optionnelle) |
+| `FORGEJO_MAIL_ENABLED` | Active `true` / désactive `false` l'envoi SMTP | `true` |
+| `FORGEJO_MAIL_*` | Configuration SMTP de la boîte `git@` | voir ci-dessous |
 
 `FORGEJO_VERSION` définie dans `.env` est la seule source de vérité : elle est
 transmise au build (`ARG` du `Dockerfile`, sans valeur par défaut) et sert aussi
@@ -386,7 +387,8 @@ Git demande alors l'identifiant et le mot de passe de votre compte Forgejo
 
 ## E-mail
 
-Désactivé par défaut (`FORGEJO_MAIL_ENABLED=false`). Une fois mailcow prêt :
+Actif par défaut (`FORGEJO_MAIL_ENABLED=true`) avec la boîte `git@` créée par
+`make mail-mailboxes` :
 
 ```dotenv
 FORGEJO_MAIL_ENABLED=true
@@ -397,8 +399,15 @@ FORGEJO_MAIL_PASSWORD=...
 FORGEJO_MAIL_FROM=git@monprojet.com
 ```
 
-Le mot de passe `FORGEJO_MAIL_PASSWORD` est généré par `make init`. Créez la
-boîte `git@` dans mailcow avec le même mot de passe.
+Forgejo est configuré en `smtp+starttls` sur le port `587` (mailcow impose
+STARTTLS sur ce port). Avec `FORGEJO_MAIL_ENABLED=false`, le mailer est
+désactivé. Après une modification :
+
+```sh
+sudo make up-service SERVICE=forgejo
+```
+
+Le mot de passe `FORGEJO_MAIL_PASSWORD` est généré par `make init`.
 
 ## Sauvegarde
 

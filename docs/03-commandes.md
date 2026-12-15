@@ -41,7 +41,7 @@ sudo make services      # liste les noms de services
 | `sudo make forgejo-admin` | Crée le compte admin Forgejo |
 | `sudo make uptime-kuma-admin` | Crée le compte admin Uptime Kuma (idempotent) |
 | `sudo make uptime-kuma-trust-proxy` | Active Trust Proxy dans Uptime Kuma (idempotent, automatique avec `up`) |
-| `sudo make uptime-kuma-docker-sync` | Ajoute les moniteurs Docker manquants et configure la notification Discord (idempotent) |
+| `sudo make uptime-kuma-docker-sync` | Ajoute les moniteurs Docker manquants et configure les notifications Discord et SMTP (idempotent) |
 | `sudo VERBOSE=1 make up-service SERVICE=nom` | Affiche le détail de la synchronisation Uptime Kuma (hôte, conteneurs déjà présents, notification) |
 | `sudo make forgejo-runner` | Vérifie que le runner Forgejo Actions est en ligne |
 | `sudo make forgejo-mirror` | Importe les dépôts GitHub dans Forgejo, configure le miroir push et démarre la CI |
@@ -61,15 +61,15 @@ sudo make services      # liste les noms de services
 | `sudo make mail-dkim` | Crée/importe la clé DKIM et affiche le TXT DNS |
 | `sudo make mail-dkim-export` | Exporte la clé DKIM actuelle dans `/opt/docker-server/backups/dkim/altherneum.fr.pem` (hôte, réinstallation) |
 | `sudo make mail-dkim-key` | Pré-génère la clé DKIM avant l'installation de mailcow |
-| `sudo make mail-mailboxes` | Crée les boîtes de base (admin, contact, root, ...) |
+| `sudo make mail-mailboxes` | Crée les boîtes par défaut (admin, contact, root, postmaster, abuse, noreply, git, cloud, uptime, dockhand, fail2ban) |
 | `sudo make mail-down` | Arrête mailcow |
 | `sudo make mail-logs` | Suit les logs de mailcow |
 | `sudo CONFIRM=yes make azuriom-seed` | Réapplique les données de démonstration Azuriom |
 
 Le mode `VERBOSE=1` est utile pour diagnostiquer la synchronisation Uptime
-Kuma : il affiche l'hôte Docker, la notification Discord et les conteneurs
-déjà surveillés. Sans cette option, une synchronisation sans changement
-affiche seulement une ligne de résumé.
+Kuma : il affiche l'hôte Docker, les notifications Discord et SMTP et les
+conteneurs déjà surveillés. Sans cette option, une synchronisation sans
+changement affiche seulement une ligne de résumé.
 
 ## Commandes pour un seul service
 

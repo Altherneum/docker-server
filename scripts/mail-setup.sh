@@ -137,7 +137,7 @@ check_ok=1
 printf '\n'
 mail_info "Mailcow est configuré"
 mailboxes=$(env_get MAIL_MAILBOXES)
-[ -n "$mailboxes" ] || mailboxes="admin,contact,root,postmaster,abuse"
+[ -n "$mailboxes" ] || mailboxes="admin,contact,root,postmaster,abuse,noreply,git,cloud,uptime,dockhand,fail2ban"
 interface_host=$(mailcow_get MAILCOW_HOSTNAME 2>/dev/null || true)
 [ -n "$interface_host" ] || interface_host="mail.$DOMAIN"
 printf '  Interface : https://%s\n' "$interface_host"

@@ -48,8 +48,8 @@ services:
       FORGEJO__service__NO_REPLY_ADDRESS: "noreply.git.${DOMAIN_NAME}${TLD}"
       FORGEJO__openid__ENABLE_OPENID_SIGNIN: "false"
 
-      FORGEJO__mailer__ENABLED: ${FORGEJO_MAIL_ENABLED}
-      FORGEJO__mailer__PROTOCOL: "smtp"
+      FORGEJO__mailer__ENABLED: ${FORGEJO_MAIL_ENABLED:-true}
+      FORGEJO__mailer__PROTOCOL: "smtp+starttls"
       FORGEJO__mailer__SMTP_ADDR: ${FORGEJO_MAIL_HOST}
       FORGEJO__mailer__SMTP_PORT: ${FORGEJO_MAIL_PORT}
       FORGEJO__mailer__USER: ${FORGEJO_MAIL_USER}

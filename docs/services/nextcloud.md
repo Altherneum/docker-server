@@ -41,7 +41,8 @@ compte existant : utilisez l'interface ou `occ`.
 | `NEXTCLOUD_PHP_MEMORY_LIMIT` | Limite mémoire PHP (`512M`) |
 | `NEXTCLOUD_PHP_UPLOAD_LIMIT` | Taille maximale d'un fichier (`10G`) |
 | `NEXTCLOUD_APACHE_BODY_LIMIT` | Limite du corps HTTP Apache (`0` = illimité) |
-| `NEXTCLOUD_MAIL_*` | Configuration SMTP optionnelle |
+| `NEXTCLOUD_MAIL_ENABLED` | Active `true` / désactive `false` l'envoi SMTP | `true` |
+| `NEXTCLOUD_MAIL_*` | Configuration SMTP de la boîte `cloud@` | voir ci-dessous |
 
 Les mots de passe sont générés par `make init`.
 
@@ -124,12 +125,13 @@ Forcer le mode cron si nécessaire :
 docker exec -u www-data nextcloud php occ background:cron
 ```
 
-## E-mail (optionnel)
+## E-mail
 
-L'envoi d'e-mails est désactivé tant que `NEXTCLOUD_MAIL_HOST` est vide. Pour
-l'activer, renseignez dans `.env` :
+L'envoi est actif par défaut (`NEXTCLOUD_MAIL_ENABLED=true`) avec la boîte
+`cloud@` créée par `make mail-mailboxes` :
 
 ```dotenv
+NEXTCLOUD_MAIL_ENABLED=true
 NEXTCLOUD_MAIL_HOST=mail.monprojet.com
 NEXTCLOUD_MAIL_PORT=587
 NEXTCLOUD_MAIL_SECURE=tls
@@ -139,17 +141,18 @@ NEXTCLOUD_MAIL_FROM_ADDRESS=cloud@monprojet.com
 NEXTCLOUD_MAIL_DOMAIN=monprojet.com
 ```
 
-Créez la boîte `cloud@` dans mailcow avec le mot de passe
-`NEXTCLOUD_MAIL_PASSWORD`, puis redémarrez :
+Le hook `stacks/web/nextcloud/hooks/before-starting/20-mail-config.sh`
+applique ces valeurs via `occ` à chaque démarrage. Avec
+`NEXTCLOUD_MAIL_ENABLED=false`, il supprime les clés SMTP de `config.php`.
+
+Après une modification dans `.env` :
 
 ```sh
 sudo make up-service SERVICE=nextcloud
 ```
 
-> Les variables `NEXTCLOUD_MAIL_*` sont lues par l'image à chaque démarrage.
-> Ne configurez pas aussi le SMTP dans l'interface Nextcloud : les variables
-> Docker prennent le dessus. Pour désactiver l'envoi, videz
-> `NEXTCLOUD_MAIL_HOST` et redémarrez.
+> Ne configurez pas aussi le SMTP dans l'interface Nextcloud : le hook
+> réapplique les variables à chaque démarrage.
 
 ## Mettre à jour Nextcloud
 
@@ -240,8 +243,9 @@ docker exec -u www-data nextcloud php occ maintenance:mode --off
   puis `sudo make logs-service SERVICE=nextcloud-redis`.
 - **Upload bloqué** : augmentez `NEXTCLOUD_PHP_UPLOAD_LIMIT` et gardez
   `NEXTCLOUD_APACHE_BODY_LIMIT=0`, puis redémarrez Nextcloud.
-- **Les e-mails ne partent pas** : `NEXTCLOUD_MAIL_HOST` doit être non vide, la
-  boîte doit exister dans mailcow, et le mot de passe doit correspondre.
+- **Les e-mails ne partent pas** : `NEXTCLOUD_MAIL_ENABLED` doit valoir `true`,
+  `NEXTCLOUD_MAIL_HOST` être non vide, la boîte `cloud@` exister dans mailcow et
+  le mot de passe correspondre.
 - **Version refusée au démarrage** : vous tentez de descendre de version ou de
   sauter plusieurs majeures. Restaurez la sauvegarde et montez une majeure à la
   fois.

@@ -62,11 +62,22 @@ dashboard d'administration reste protégé par le login.
 | `UPTIME_KUMA_DISCORD_NOTIFICATION_NAME` | Nom de la notification dans Uptime Kuma | `Discord` |
 | `UPTIME_KUMA_DISCORD_DEFAULT` | Notification par défaut des nouveaux moniteurs | `true` |
 | `UPTIME_KUMA_DISCORD_APPLY_EXISTING` | Applique la notification aux moniteurs existants | `true` |
+| `UPTIME_KUMA_MAIL_ENABLED` | Active `true` / désactive `false` la notification SMTP | `true` |
+| `UPTIME_KUMA_MAIL_HOST` | Hôte SMTP mailcow | `mail.monprojet.com` |
+| `UPTIME_KUMA_MAIL_PORT` | Port SMTP | `587` |
+| `UPTIME_KUMA_MAIL_SECURE` | `false` = STARTTLS (587) ; `true` = TLS implicite (465) | `false` |
+| `UPTIME_KUMA_MAIL_USERNAME` | Boîte d'envoi | `uptime@monprojet.com` |
+| `UPTIME_KUMA_MAIL_PASSWORD` | Mot de passe de la boîte | généré par `make init` |
+| `UPTIME_KUMA_MAIL_FROM` | Expéditeur | `uptime@monprojet.com` |
+| `UPTIME_KUMA_MAIL_TO` | Destinataire des alertes | `admin@monprojet.com` |
+| `UPTIME_KUMA_MAIL_NOTIFICATION_NAME` | Nom de la notification dans Uptime Kuma | `Email` |
+| `UPTIME_KUMA_MAIL_DEFAULT` | Notification par défaut des nouveaux moniteurs | `true` |
+| `UPTIME_KUMA_MAIL_APPLY_EXISTING` | Applique la notification aux moniteurs existants | `true` |
 
 `UPTIME_KUMA_ADMIN_PASSWORD` est généré par `sudo make init`. Il n'est pas
 passé au conteneur de façon permanente : les scripts l'utilisent uniquement
-pour créer le compte, synchroniser les moniteurs Docker et configurer la
-notification Discord.
+pour créer le compte, synchroniser les moniteurs Docker et configurer les
+notifications Discord et SMTP.
 
 `UPTIME_KUMA_DOCKER_HOST_URL` doit correspondre au nom du service proxy dans
 `stacks/uptime-kuma/compose.yaml`. Ne la modifiez pas sans modifier aussi le
@@ -148,8 +159,8 @@ Le script est idempotent :
 
 1. il se connecte avec le compte admin de `.env` ;
 2. il configure la notification Discord si
-   `UPTIME_KUMA_DISCORD_WEBHOOK_URL` est renseignée (voir
-   [Notifications](#notifications)) ;
+   `UPTIME_KUMA_DISCORD_WEBHOOK_URL` est renseignée et la notification SMTP si
+   `UPTIME_KUMA_MAIL_ENABLED=true` (voir [Notifications](#notifications)) ;
 3. il utilise l'hôte Docker `Local`, ou le crée avec l'URL
    `http://uptime-kuma-docker-proxy:2375` ;
 4. il teste la connexion au proxy ;
@@ -164,7 +175,7 @@ uniquement.
 Quand rien n'a changé, le script n'affiche qu'une seule ligne :
 
 ```text
-→ Uptime Kuma : 8 conteneur(s) détecté(s), aucun nouveau moniteur Docker, notification Discord à jour
+→ Uptime Kuma : 8 conteneur(s) détecté(s), aucun nouveau moniteur Docker, notification Discord à jour, notification SMTP à jour
 ```
 
 Pour voir le détail (hôte, conteneurs déjà présents, etc.) :
@@ -279,29 +290,30 @@ retirée manuellement d'un moniteur n'est pas réajoutée automatiquement. Pour
 la réappliquer, supprimez la notification Discord dans l'interface puis
 relancez la synchronisation, ou modifiez un des champs ci-dessus.
 
-### Autre destination : e-mail via mailcow
+### Notification e-mail SMTP
 
-Les notifications se configurent aussi dans `Settings` > `Notifications` >
-`Setup Notification`. Pour un envoi par mailcow, utiliser une boîte dédiée,
-par exemple `uptime@<domaine>`, puis une notification de type
-**Email (SMTP)** :
+La notification SMTP est configurée automatiquement par
+`scripts/uptime-kuma-docker-sync.sh` avec la boîte `uptime@` créée par
+`make mail-mailboxes` :
 
-| Champ | Exemple |
-|---|---|
-| Hostname | `mail.<domaine>` |
-| Port | `587` |
-| Security | `None` (STARTTLS automatique) |
-| Username | `uptime@<domaine>` |
-| Password | mot de passe de la boîte mailcow |
-| From Email | `uptime@<domaine>` |
-| To Email | `admin@<domaine>` |
+```dotenv
+UPTIME_KUMA_MAIL_ENABLED=true
+UPTIME_KUMA_MAIL_HOST=mail.monprojet.com
+UPTIME_KUMA_MAIL_PORT=587
+UPTIME_KUMA_MAIL_SECURE=false
+UPTIME_KUMA_MAIL_USERNAME=uptime@monprojet.com
+UPTIME_KUMA_MAIL_PASSWORD=...
+UPTIME_KUMA_MAIL_FROM=uptime@monprojet.com
+UPTIME_KUMA_MAIL_TO=admin@monprojet.com
+```
 
-Avec le port `587`, laisser `Security` sur `None` et ne pas cocher
-`Disable STARTTLS`. Pour le port `465` (TLS implicite), choisir
-`Security` = `TLS`.
+Avec le port `587`, laisser `UPTIME_KUMA_MAIL_SECURE=false` (STARTTLS). Pour
+le port `465` (TLS implicite), passer `UPTIME_KUMA_MAIL_SECURE=true`.
 
-mailcow n'est pas encore validé dans ce dépôt : testez l'envoi avec le bouton
-de test avant de compter sur les alertes.
+La notification est créée ou mise à jour à chaque synchronisation
+(`make up`, `make up-service SERVICE=uptime-kuma` ou
+`make uptime-kuma-docker-sync`). Si `UPTIME_KUMA_MAIL_ENABLED=false`, elle
+n'est pas configurée. Elle peut être testée dans `Settings` > `Notifications`.
 
 ## Données et sauvegarde
 

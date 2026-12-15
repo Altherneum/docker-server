@@ -4,8 +4,8 @@
 # =============================================================================
 
 # Variables communes au conteneur web et au conteneur cron. Les deux doivent
-# voir le même Redis et le même SMTP, car les fichiers de configuration
-# automatiques de l'image lisent ces variables à chaque exécution.
+# voir le même Redis et le même SMTP, configuré par le hook before-starting
+# du conteneur web (puis lu dans config.php par le cron).
 x-nextcloud-env: &nextcloud-env
   TZ: ${TZ}
   MYSQL_DATABASE: ${NEXTCLOUD_DB_NAME}
@@ -32,15 +32,15 @@ x-nextcloud-env: &nextcloud-env
   PHP_MEMORY_LIMIT: ${NEXTCLOUD_PHP_MEMORY_LIMIT:-512M}
   PHP_UPLOAD_LIMIT: ${NEXTCLOUD_PHP_UPLOAD_LIMIT:-10G}
   APACHE_BODY_LIMIT: ${NEXTCLOUD_APACHE_BODY_LIMIT:-0}
-  # SMTP optionnel : l'image n'active l'envoi que si SMTP_HOST,
-  # MAIL_FROM_ADDRESS et MAIL_DOMAIN sont tous non vides.
-  SMTP_HOST: ${NEXTCLOUD_MAIL_HOST:-}
-  SMTP_PORT: ${NEXTCLOUD_MAIL_PORT:-587}
-  SMTP_SECURE: ${NEXTCLOUD_MAIL_SECURE:-tls}
-  SMTP_NAME: ${NEXTCLOUD_MAIL_USERNAME:-}
-  SMTP_PASSWORD: ${NEXTCLOUD_MAIL_PASSWORD:-}
-  MAIL_FROM_ADDRESS: ${NEXTCLOUD_MAIL_FROM_ADDRESS:-}
-  MAIL_DOMAIN: ${NEXTCLOUD_MAIL_DOMAIN:-}
+  # SMTP : le hook before-starting applique ces variables via occ.
+  NEXTCLOUD_MAIL_ENABLED: ${NEXTCLOUD_MAIL_ENABLED:-true}
+  NEXTCLOUD_MAIL_HOST: ${NEXTCLOUD_MAIL_HOST:-}
+  NEXTCLOUD_MAIL_PORT: ${NEXTCLOUD_MAIL_PORT:-587}
+  NEXTCLOUD_MAIL_SECURE: ${NEXTCLOUD_MAIL_SECURE:-tls}
+  NEXTCLOUD_MAIL_USERNAME: ${NEXTCLOUD_MAIL_USERNAME:-}
+  NEXTCLOUD_MAIL_PASSWORD: ${NEXTCLOUD_MAIL_PASSWORD:-}
+  NEXTCLOUD_MAIL_FROM_ADDRESS: ${NEXTCLOUD_MAIL_FROM_ADDRESS:-}
+  NEXTCLOUD_MAIL_DOMAIN: ${NEXTCLOUD_MAIL_DOMAIN:-}
 
 services:
   nextcloud:

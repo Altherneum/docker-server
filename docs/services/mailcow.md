@@ -258,23 +258,32 @@ PKCS#8 (`BEGIN PRIVATE KEY`) ou PKCS#1 (`BEGIN RSA PRIVATE KEY`).
 sudo make mail-mailboxes
 ```
 
-Par défaut, le script crée `admin@`, `contact@`, `root@`, `postmaster@` et
-`abuse@`. Il :
+Par défaut, le script crée `admin@`, `contact@`, `root@`, `postmaster@`,
+`abuse@`, `noreply@`, `git@`, `cloud@`, `uptime@`, `dockhand@` et
+`fail2ban@`. Il :
 
 - crée le domaine via l'API s'il n'existe pas encore ;
 - crée chaque boîte avec un quota de 1 Go ;
 - génère les mots de passe manquants et les écrit dans `.env`
-  (`MAILBOX_<NOM>_PASSWORD`) ;
+  (`MAILBOX_<NOM>_PASSWORD` ou variable dédiée de la stack) ;
 - ne modifie pas une boîte déjà existante (elle est signalée « déjà présente »).
 
-La liste est modifiable :
+Liste par défaut :
 
 ```dotenv
-MAIL_MAILBOXES=admin,contact,root,postmaster,abuse,noreply,git,cloud
+MAIL_MAILBOXES=admin,contact,root,postmaster,abuse,noreply,git,cloud,uptime,dockhand,fail2ban
 ```
 
-`noreply` utilise `AZURIOM_MAIL_PASSWORD`, `git` utilise
-`FORGEJO_MAIL_PASSWORD` et `cloud` utilise `NEXTCLOUD_MAIL_PASSWORD`.
+Correspondance des mots de passe :
+
+| Boîte | Variable | Stack |
+|---|---|---|
+| `noreply@` | `AZURIOM_MAIL_PASSWORD` | Azuriom |
+| `git@` | `FORGEJO_MAIL_PASSWORD` | Forgejo |
+| `cloud@` | `NEXTCLOUD_MAIL_PASSWORD` | Nextcloud |
+| `uptime@` | `UPTIME_KUMA_MAIL_PASSWORD` | Uptime Kuma |
+| `dockhand@` | `DOCKHAND_MAIL_PASSWORD` | Dockhand |
+| `fail2ban@` | `FAIL2BAN_MAIL_PASSWORD` | Fail2ban |
 
 > `admin@<domaine>` est une boîte mail. Le compte d'administration Mailcow est
 > `admin` (sans `@`), avec le mot de passe initial `moohoo`.
@@ -425,29 +434,51 @@ base. `make mail-up` installe si besoin, démarre la stack, installe le timer du
 certificat, synchronise le certificat et lance la vérification, sans toucher aux
 clés ni aux boîtes.
 
-## Configurer Azuriom, Forgejo et Nextcloud
+## Configurer les stacks pour le SMTP
 
-Une fois Mailcow prêt et les boîtes créées (`make mail-mailboxes` avec
-`noreply,git,cloud` dans `MAIL_MAILBOXES`, ou via l'interface) :
+Les stacks qui envoient des mails disposent chacune d'un switch `true`/`false`.
+Ils valent `true` par défaut dans `.env.example`, avec les boîtes et mots de
+passe déjà générés par `make init` :
 
 ```dotenv
-AZURIOM_MAIL_MAILER=smtp
-AZURIOM_MAIL_HOST=mail.altherneum.fr
-AZURIOM_MAIL_USERNAME=noreply@altherneum.fr
-AZURIOM_MAIL_PASSWORD=...
-
+MAIL_ENABLED=true
+AZURIOM_MAIL_ENABLED=true
 FORGEJO_MAIL_ENABLED=true
-FORGEJO_MAIL_HOST=mail.altherneum.fr
-FORGEJO_MAIL_USER=git@altherneum.fr
-FORGEJO_MAIL_PASSWORD=...
-
-NEXTCLOUD_MAIL_HOST=mail.altherneum.fr
-NEXTCLOUD_MAIL_USERNAME=cloud@altherneum.fr
-NEXTCLOUD_MAIL_PASSWORD=...
-NEXTCLOUD_MAIL_FROM_ADDRESS=cloud@altherneum.fr
+NEXTCLOUD_MAIL_ENABLED=true
+UPTIME_KUMA_MAIL_ENABLED=true
+DOCKHAND_MAIL_ENABLED=true
+FAIL2BAN_MAIL_ENABLED=true
 ```
 
-Puis redémarrez Azuriom, Forgejo et Nextcloud.
+Après `make init`, `make mail-setup` et `make up` :
+
+- les boîtes `noreply`, `git`, `cloud`, `uptime`, `dockhand` et `fail2ban`
+  sont créées par `make mail-mailboxes` (appelé par `make mail-setup`) ;
+- Azuriom utilise `MAIL_MAILER=smtp` (forcé en `log` si
+  `AZURIOM_MAIL_ENABLED=false`) et synchronise ses réglages `mail.*` en base à
+  chaque démarrage ;
+- Forgejo active son mailer en STARTTLS (`smtp+starttls`, port 587) ;
+- Nextcloud applique sa configuration SMTP via le hook
+  `before-starting/20-mail-config.sh` ;
+- Uptime Kuma et Dockhand créent leur notification SMTP via leurs scripts de
+  synchronisation ;
+- Fail2ban envoie une alerte à chaque bannissement.
+
+Les variables par stack restent configurables (`*_MAIL_HOST`, `*_MAIL_PORT`,
+`*_MAIL_USERNAME`, `*_MAIL_PASSWORD`, `*_MAIL_FROM`, etc.). Si le switch d'une
+stack est `false`, cette stack n'utilise pas le SMTP.
+
+Après modification d'un switch ou d'un mot de passe, recréez le service
+concerné :
+
+```sh
+sudo make up-service SERVICE=nextcloud
+sudo make up-service SERVICE=azuriom
+sudo make up-service SERVICE=forgejo
+sudo make up-service SERVICE=uptime-kuma
+sudo make up-service SERVICE=dockhand
+sudo make up-service SERVICE=fail2ban
+```
 
 ## Nettoyer
 

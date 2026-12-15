@@ -38,7 +38,8 @@ utilisez l'interface d'administration.
 | `AZURIOM_ADMIN_EMAIL` | E-mail admin |
 | `AZURIOM_ADMIN_PASSWORD` | Mot de passe admin |
 | `AZURIOM_RESOURCE_PACK_URL` | URL source du resource pack, téléchargé dans le volume puis servi sous `/storage/zip/resourcePack.zip` |
-| `AZURIOM_MAIL_*` | Configuration e-mail |
+| `AZURIOM_MAIL_ENABLED` | Active `true` / désactive `false` l'envoi SMTP | `true` |
+| `AZURIOM_MAIL_*` | Configuration SMTP de la boîte `noreply@` | voir ci-dessous |
 | `MICROSOFT_CLIENT_ID` / `MICROSOFT_CLIENT_SECRET` | OAuth Microsoft (optionnel) |
 
 ## Mode premium ou hors-ligne
@@ -177,10 +178,12 @@ Cela supprime le site, ses volumes et la base. **Sauvegardez avant.**
 
 ## E-mail
 
-Par défaut, `AZURIOM_MAIL_MAILER=log` : les e-mails ne sont pas envoyés. Une
-fois mailcow configuré :
+L'envoi est actif par défaut (`AZURIOM_MAIL_ENABLED=true`,
+`AZURIOM_MAIL_MAILER=smtp`) avec la boîte `noreply@` créée par
+`make mail-mailboxes` :
 
 ```dotenv
+AZURIOM_MAIL_ENABLED=true
 AZURIOM_MAIL_MAILER=smtp
 AZURIOM_MAIL_HOST=mail.monprojet.com
 AZURIOM_MAIL_PORT=587
@@ -190,8 +193,17 @@ AZURIOM_MAIL_ENCRYPTION=tls
 AZURIOM_MAIL_FROM_ADDRESS=noreply@monprojet.com
 ```
 
+Si `AZURIOM_MAIL_ENABLED=false`, l'entrypoint force `MAIL_MAILER=log` et les
+e-mails ne sont pas envoyés. Après une modification dans `.env` :
+
+```sh
+sudo make up-service SERVICE=azuriom
+```
+
 Le mot de passe de la boîte `noreply@` est `AZURIOM_MAIL_PASSWORD`, généré par
-`make init`. Il doit être créé dans mailcow avec le même mot de passe.
+`make init`. À chaque démarrage, `seed/mail-config.php` synchronise les clés
+`mail.*` de la table `settings` d'Azuriom avec ces variables, ce qui permet
+aussi de changer le switch ou le mot de passe puis de recréer le conteneur.
 
 ## Sauvegarde
 
@@ -206,8 +218,9 @@ Le mot de passe de la boîte `noreply@` est `AZURIOM_MAIL_PASSWORD`, généré p
 - **Le conteneur redémarre en boucle** : vérifiez `AZURIOM_ADMIN_GAME_ID` et
   `AZURIOM_GAME` au premier démarrage.
 - **Erreur de base** : vérifiez `AZURIOM_DB_*`.
-- **Pas d'e-mail** : gardez `AZURIOM_MAIL_MAILER=log` tant que mailcow n'est
-  pas prêt.
+- **Pas d'e-mail** : vérifiez `AZURIOM_MAIL_ENABLED=true`, la boîte `noreply@`
+  dans mailcow et le mot de passe `AZURIOM_MAIL_PASSWORD`. Pour désactiver les
+  envois, passer `AZURIOM_MAIL_ENABLED=false` puis recréer le conteneur.
 - **Accès admin** : `/admin` sur le domaine Azuriom.
 - **Cookies refusés / impossible de se connecter** : le cookie de session est
   volontairement limité à l'hôte (`minecraft.<domaine>`, sans `SESSION_DOMAIN`).

@@ -41,6 +41,15 @@ puis activez la protection.
 | `DOCKHAND_AUTO_NOTIFICATIONS` | Configure automatiquement le canal de notifications | `true` |
 | `DOCKHAND_NOTIFICATION_WEBHOOK_URL` | URL du webhook de notifications (Apprise) | `discord://ID/TOKEN` |
 | `DOCKHAND_NOTIFICATION_NAME` | Nom affiché du canal de notifications | `Dockhand` |
+| `DOCKHAND_MAIL_ENABLED` | Active `true` / désactive `false` la notification SMTP | `true` |
+| `DOCKHAND_MAIL_HOST` | Hôte SMTP mailcow | `mail.monprojet.com` |
+| `DOCKHAND_MAIL_PORT` | Port SMTP | `587` |
+| `DOCKHAND_MAIL_SECURE` | `false` = STARTTLS (587) ; `true` = TLS implicite (465) | `false` |
+| `DOCKHAND_MAIL_USERNAME` | Boîte d'envoi | `dockhand@monprojet.com` |
+| `DOCKHAND_MAIL_PASSWORD` | Mot de passe de la boîte | généré par `make init` |
+| `DOCKHAND_MAIL_FROM` | Expéditeur | `dockhand@monprojet.com` |
+| `DOCKHAND_MAIL_TO` | Destinataire des alertes | `admin@monprojet.com` |
+| `DOCKHAND_MAIL_NOTIFICATION_NAME` | Nom du canal SMTP dans Dockhand | `Dockhand Email` |
 | `DOCKER_GID` | GID du socket Docker de l'hôte | `960` |
 
 `DOCKHAND_ENCRYPTION_KEY` et `DOCKER_GID` sont générés ou détectés par
@@ -82,8 +91,8 @@ sudo make dockhand-local-env
 ## Notifications
 
 Dockhand peut envoyer ses événements vers un webhook compatible Apprise
-(Discord, Slack, Telegram, ntfy, Gotify, JSON générique, etc.). Avec
-`DOCKHAND_AUTO_NOTIFICATIONS=true`, `make up` et
+(Discord, Slack, Telegram, ntfy, Gotify, JSON générique, etc.) et/ou par
+e-mail SMTP. Avec `DOCKHAND_AUTO_NOTIFICATIONS=true`, `make up` et
 `make up-service SERVICE=dockhand` :
 
 1. créent le canal `DOCKHAND_NOTIFICATION_NAME` s'il n'existe pas ;
@@ -108,8 +117,26 @@ DOCKHAND_NOTIFICATION_NAME=Dockhand
 
 L'URL doit utiliser le format du fournisseur visé. Pour Discord :
 `discord://<webhook_id>/<webhook_token>`. Laisser
-`DOCKHAND_NOTIFICATION_WEBHOOK_URL` vide ou à `CHANGE_ME` désactive simplement
-la configuration automatique.
+`DOCKHAND_NOTIFICATION_WEBHOOK_URL` vide ou à `CHANGE_ME` désactive le canal
+Apprise ; le canal SMTP reste configuré s'il est activé.
+
+Un canal **SMTP** natif est aussi configuré automatiquement si
+`DOCKHAND_MAIL_ENABLED=true` et que les variables `DOCKHAND_MAIL_*` sont
+renseignées (boîte `dockhand@` créée par `make mail-mailboxes`, destinataire
+`admin@` par défaut). Le canal Apprise et le canal SMTP sont indépendants :
+l'un peut fonctionner même si l'autre est vide ou désactivé.
+
+```dotenv
+DOCKHAND_MAIL_ENABLED=true
+DOCKHAND_MAIL_HOST=mail.monprojet.com
+DOCKHAND_MAIL_PORT=587
+DOCKHAND_MAIL_SECURE=false
+DOCKHAND_MAIL_USERNAME=dockhand@monprojet.com
+DOCKHAND_MAIL_PASSWORD=...
+DOCKHAND_MAIL_FROM=dockhand@monprojet.com
+DOCKHAND_MAIL_TO=admin@monprojet.com
+DOCKHAND_MAIL_NOTIFICATION_NAME=Dockhand Email
+```
 
 La configuration automatique utilise l'API locale de Dockhand. Elle ne peut
 pas modifier les notifications si l'authentification Dockhand est déjà

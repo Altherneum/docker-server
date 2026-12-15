@@ -122,13 +122,13 @@ uptime-kuma-admin: ## Crée le compte admin Uptime Kuma depuis .env (idempotent)
 uptime-kuma-trust-proxy: ## Active Trust Proxy dans Uptime Kuma (idempotent)
 	./scripts/uptime-kuma-trust-proxy.sh
 
-uptime-kuma-docker-sync: ## Synchronise les moniteurs Docker et la notification Discord Uptime Kuma (idempotent)
+uptime-kuma-docker-sync: ## Synchronise les moniteurs Docker et les notifications Discord et SMTP Uptime Kuma (idempotent)
 	./scripts/uptime-kuma-docker-sync.sh
 
 dockhand-local-env: ## Configure l'environnement Docker local de Dockhand (idempotent)
 	./scripts/dockhand-local-env.sh
 
-dockhand-notifications: ## Configure les notifications Dockhand depuis .env (idempotent)
+dockhand-notifications: ## Configure les notifications Apprise et SMTP Dockhand depuis .env (idempotent)
 	./scripts/dockhand-notifications.sh
 
 azuriom-seed: ## Réapplique les données de démonstration Azuriom (paramètres, rôles, boutique)
@@ -162,7 +162,7 @@ mail-dkim-export: ## Exporte la clé DKIM actuelle dans backups/dkim (réinstall
 mail-dkim-key: ## Pré-génère la clé DKIM avant l'installation de mailcow
 	./scripts/mail-dkim-key.sh
 
-mail-mailboxes: ## Crée les boîtes mail de base (admin, contact, root, ...)
+mail-mailboxes: ## Crée les boîtes mail par défaut (admin, contact, root, noreply, git, cloud, uptime, dockhand, fail2ban)
 	./scripts/mail-mailboxes.sh
 
 mail-install: ## Installe mailcow (clone + configuration) si absent

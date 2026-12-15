@@ -69,6 +69,7 @@ set_env AZURIOM_DB_ROOT_PASSWORD  "$(gen_hex 24)"
 set_env AZURIOM_DB_PASSWORD       "$(gen_hex 24)"
 set_env AZURIOM_APP_KEY           "base64:$(openssl rand -base64 32 | tr -d '\n')"
 set_env AZURIOM_ADMIN_PASSWORD    "$(gen_hex 16)"
+set_env AZURIOM_MAIL_ENABLED      "true"
 set_env AZURIOM_MAIL_PASSWORD     "$(gen_hex 24)"
 
 set_env FORGEJO_DB_ROOT_PASSWORD  "$(gen_hex 24)"
@@ -80,6 +81,7 @@ set_env FORGEJO_OAUTH2_JWT_SECRET "$(gen_hex 32)"
 set_env FORGEJO_HTTP_USER         "forgejo"
 set_env FORGEJO_ADMIN_PASSWORD    "$(gen_hex 16)"
 set_env FORGEJO_HTTP_PASSWORD     "$(gen_hex 16)"
+set_env FORGEJO_MAIL_ENABLED      "true"
 set_env FORGEJO_MAIL_PASSWORD     "$(gen_hex 24)"
 
 set_env CODE_SERVER_PASSWORD      "$(gen_hex 16)"
@@ -95,6 +97,8 @@ set_env NEXTCLOUD_DB_ROOT_PASSWORD "$(gen_hex 24)"
 set_env NEXTCLOUD_DB_PASSWORD      "$(gen_hex 24)"
 set_env NEXTCLOUD_ADMIN_PASSWORD   "$(gen_hex 16)"
 set_env NEXTCLOUD_REDIS_PASSWORD   "$(gen_hex 24)"
+set_env NEXTCLOUD_MAIL_ENABLED     "true"
+set_env NEXTCLOUD_MAIL_HOST        'mail.${DOMAIN}'
 set_env NEXTCLOUD_MAIL_PASSWORD    "$(gen_hex 24)"
 
 set_env DOCKHAND_PUID           "1001"
@@ -105,6 +109,15 @@ set_env DOCKHAND_HTTP_PASSWORD  "$(gen_hex 16)"
 set_env DOCKHAND_AUTO_LOCAL_ENV true
 set_env DOCKHAND_AUTO_NOTIFICATIONS true
 set_env DOCKHAND_NOTIFICATION_NAME "Dockhand"
+set_env DOCKHAND_MAIL_ENABLED      "true"
+set_env DOCKHAND_MAIL_HOST         'mail.${DOMAIN}'
+set_env DOCKHAND_MAIL_PORT         "587"
+set_env DOCKHAND_MAIL_SECURE       "false"
+set_env DOCKHAND_MAIL_USERNAME     'dockhand@${DOMAIN}'
+set_env DOCKHAND_MAIL_PASSWORD     "$(gen_hex 24)"
+set_env DOCKHAND_MAIL_FROM         'dockhand@${DOMAIN}'
+set_env DOCKHAND_MAIL_TO           'admin@${DOMAIN}'
+set_env DOCKHAND_MAIL_NOTIFICATION_NAME "Dockhand Email"
 
 set_env UPTIME_KUMA_ADMIN_PASSWORD "$(gen_hex 24)"
 set_env UPTIME_KUMA_DOCKER_SYNC true
@@ -118,19 +131,39 @@ set_env UPTIME_KUMA_DISCORD_PREFIX "[Uptime Kuma]"
 set_env UPTIME_KUMA_DISCORD_NOTIFICATION_NAME Discord
 set_env UPTIME_KUMA_DISCORD_DEFAULT true
 set_env UPTIME_KUMA_DISCORD_APPLY_EXISTING true
+set_env UPTIME_KUMA_MAIL_ENABLED    "true"
+set_env UPTIME_KUMA_MAIL_HOST       'mail.${DOMAIN}'
+set_env UPTIME_KUMA_MAIL_PORT       "587"
+set_env UPTIME_KUMA_MAIL_SECURE     "false"
+set_env UPTIME_KUMA_MAIL_USERNAME   'uptime@${DOMAIN}'
+set_env UPTIME_KUMA_MAIL_PASSWORD   "$(gen_hex 24)"
+set_env UPTIME_KUMA_MAIL_FROM       'uptime@${DOMAIN}'
+set_env UPTIME_KUMA_MAIL_TO         'admin@${DOMAIN}'
+set_env UPTIME_KUMA_MAIL_NOTIFICATION_NAME Email
+set_env UPTIME_KUMA_MAIL_DEFAULT    "true"
+set_env UPTIME_KUMA_MAIL_APPLY_EXISTING "true"
+
+set_env FAIL2BAN_MAIL_ENABLED      "true"
+set_env FAIL2BAN_MAIL_HOST         'mail.${DOMAIN}'
+set_env FAIL2BAN_MAIL_PORT         "587"
+set_env FAIL2BAN_MAIL_SECURE       "tls"
+set_env FAIL2BAN_MAIL_USERNAME     'fail2ban@${DOMAIN}'
+set_env FAIL2BAN_MAIL_PASSWORD     "$(gen_hex 24)"
+set_env FAIL2BAN_MAIL_FROM         'fail2ban@${DOMAIN}'
+set_env FAIL2BAN_MAIL_TO           'admin@${DOMAIN}'
 
 set_env VELOCITY_SECRET           "$(gen_hex 32)"
 set_env MINECRAFT_RCON_PASSWORD   "$(gen_hex 24)"
 set_env HARDEN_ADMIN_PASSWORD     "$(gen_hex 24)"
 
 # --- Mailcow / DKIM ---------------------------------------------------------
-set_env MAIL_ENABLED               "false"
+set_env MAIL_ENABLED               "true"
 set_env MAIL_CREATE_KEYS           "no"
 set_env MAIL_DKIM_SELECTOR         "dkim"
 set_env MAIL_DKIM_PRIVATE_KEY_FILE ""
 set_env MAIL_DKIM_PRIVATE_KEY      ""
 set_env MAILCOW_API_KEY            "$(gen_hex 16)"
-set_env MAIL_MAILBOXES             "admin,contact,root,postmaster,abuse"
+set_env MAIL_MAILBOXES             "admin,contact,root,postmaster,abuse,noreply,git,cloud,uptime,dockhand,fail2ban"
 set_env MAILBOX_ADMIN_PASSWORD     "$(gen_hex 20)"
 set_env MAILBOX_CONTACT_PASSWORD   "$(gen_hex 20)"
 set_env MAILBOX_ROOT_PASSWORD      "$(gen_hex 20)"
@@ -203,6 +236,7 @@ echo "  - DISCORD_BOT_TOKEN (bot Discord général) ;"
 echo "  - MINECRAFT_DISCORD_TOKEN_* (un bot par serveur Minecraft) ;"
 echo "  - AZURIOM_ADMIN_GAME_ID (UUID Minecraft de l'admin, mode mc-online)."
 echo
-echo "Si mailcow est utilisé, créer les boîtes noreply@, git@ et cloud@ avec"
-echo "les mots de passe déjà générés : AZURIOM_MAIL_PASSWORD,"
-echo "FORGEJO_MAIL_PASSWORD, NEXTCLOUD_MAIL_PASSWORD."
+echo "Si mailcow est utilisé, les boîtes noreply@, git@, cloud@, uptime@,"
+echo "dockhand@ et fail2ban@ utilisent les mots de passe déjà générés :"
+echo "AZURIOM_MAIL_PASSWORD, FORGEJO_MAIL_PASSWORD, NEXTCLOUD_MAIL_PASSWORD,"
+echo "UPTIME_KUMA_MAIL_PASSWORD, DOCKHAND_MAIL_PASSWORD, FAIL2BAN_MAIL_PASSWORD."

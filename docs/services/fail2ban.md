@@ -19,6 +19,14 @@ Aucun. Il n'y a pas d'interface web.
 | `HARDEN_FAIL2BAN_FINDTIME` | Période de comptage (`10m`) |
 | `HARDEN_FAIL2BAN_BANTIME` | Durée du bannissement (`1h`) |
 | `FAIL2BAN_SSH_LOG` | Journal SSH à lire (vide = détection automatique) |
+| `FAIL2BAN_MAIL_ENABLED` | Active `true` / désactive `false` les alertes mail | `true` |
+| `FAIL2BAN_MAIL_HOST` | Hôte SMTP mailcow | `mail.monprojet.com` |
+| `FAIL2BAN_MAIL_PORT` | Port SMTP | `587` |
+| `FAIL2BAN_MAIL_SECURE` | `tls` = STARTTLS (587) ; `ssl` = TLS implicite (465) | `tls` |
+| `FAIL2BAN_MAIL_USERNAME` | Boîte d'envoi | `fail2ban@monprojet.com` |
+| `FAIL2BAN_MAIL_PASSWORD` | Mot de passe de la boîte | généré par `make init` |
+| `FAIL2BAN_MAIL_FROM` | Expéditeur | `fail2ban@monprojet.com` |
+| `FAIL2BAN_MAIL_TO` | Destinataire des alertes | `admin@monprojet.com` |
 | `TZ` | Fuseau horaire |
 
 La configuration est dans `stacks/fail2ban/`. Le conteneur monte le dossier
@@ -92,6 +100,31 @@ Cela supprime le volume `fail2ban-data` (base des bannissements).
 
 Les jails Traefik sont dans `stacks/fail2ban/jail.d/`. La jail SSH est générée
 au démarrage dans le conteneur, car le chemin du journal dépend de l'hôte.
+
+### Alertes mail
+
+À chaque bannissement, l'action `smtp-alert` appelle
+`/usr/local/bin/fail2ban-mail`, qui envoie un mail via `curl` en SMTP
+authentifié vers `mail.<domaine>`, avec la boîte `fail2ban@` créée par
+`make mail-mailboxes`. Les débans n'envoient pas de mail.
+
+```dotenv
+FAIL2BAN_MAIL_ENABLED=true
+FAIL2BAN_MAIL_HOST=mail.monprojet.com
+FAIL2BAN_MAIL_PORT=587
+FAIL2BAN_MAIL_SECURE=tls
+FAIL2BAN_MAIL_USERNAME=fail2ban@monprojet.com
+FAIL2BAN_MAIL_PASSWORD=...
+FAIL2BAN_MAIL_FROM=fail2ban@monprojet.com
+FAIL2BAN_MAIL_TO=admin@monprojet.com
+```
+
+Avec `FAIL2BAN_MAIL_ENABLED=false` ou une variable manquante, l'action ne fait
+rien. Après une modification dans `.env` :
+
+```sh
+sudo make up-service SERVICE=fail2ban
+```
 
 ## Commandes utiles
 

@@ -257,6 +257,11 @@ $overrides = [
     'mail.smtp.password' => envValue('MAIL_PASSWORD'),
 ];
 
+$mailEnabled = strtolower(envValue('AZURIOM_MAIL_ENABLED') ?? 'true');
+if ($mailEnabled === 'false' || $mailEnabled === '0') {
+    $overrides['mail.mailer'] = 'log';
+}
+
 $encryption = strtolower(envValue('MAIL_ENCRYPTION') ?? '');
 if ($encryption === 'ssl') {
     $overrides['mail.smtp.scheme'] = 'smtps';

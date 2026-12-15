@@ -1,7 +1,7 @@
 #!/bin/sh
 # =============================================================================
 # Synchronise les conteneurs Docker visibles par Uptime Kuma en moniteurs
-# « Docker Container » et préconfigure la notification Discord.
+# « Docker Container » et préconfigure les notifications Discord et SMTP.
 # Appelé automatiquement par `make up` et par `make up-service` lorsque Uptime
 # Kuma tourne. Idempotent : ne crée que les moniteurs manquants, ne modifie ni
 # ne supprime les moniteurs existants.
@@ -64,6 +64,24 @@ DISCORD_DEFAULT=$(get_env UPTIME_KUMA_DISCORD_DEFAULT)
 DISCORD_APPLY_EXISTING=$(get_env UPTIME_KUMA_DISCORD_APPLY_EXISTING)
 [ -n "$DISCORD_APPLY_EXISTING" ] || DISCORD_APPLY_EXISTING=true
 
+KUMA_MAIL_ENABLED=$(get_env UPTIME_KUMA_MAIL_ENABLED)
+[ -n "$KUMA_MAIL_ENABLED" ] || KUMA_MAIL_ENABLED=true
+KUMA_MAIL_HOST=$(get_env UPTIME_KUMA_MAIL_HOST)
+KUMA_MAIL_PORT=$(get_env UPTIME_KUMA_MAIL_PORT)
+[ -n "$KUMA_MAIL_PORT" ] || KUMA_MAIL_PORT=587
+KUMA_MAIL_SECURE=$(get_env UPTIME_KUMA_MAIL_SECURE)
+[ -n "$KUMA_MAIL_SECURE" ] || KUMA_MAIL_SECURE=false
+KUMA_MAIL_USERNAME=$(get_env UPTIME_KUMA_MAIL_USERNAME)
+KUMA_MAIL_PASSWORD=$(get_env UPTIME_KUMA_MAIL_PASSWORD)
+KUMA_MAIL_FROM=$(get_env UPTIME_KUMA_MAIL_FROM)
+KUMA_MAIL_TO=$(get_env UPTIME_KUMA_MAIL_TO)
+KUMA_MAIL_NOTIFICATION_NAME=$(get_env UPTIME_KUMA_MAIL_NOTIFICATION_NAME)
+[ -n "$KUMA_MAIL_NOTIFICATION_NAME" ] || KUMA_MAIL_NOTIFICATION_NAME=Email
+KUMA_MAIL_DEFAULT=$(get_env UPTIME_KUMA_MAIL_DEFAULT)
+[ -n "$KUMA_MAIL_DEFAULT" ] || KUMA_MAIL_DEFAULT=true
+KUMA_MAIL_APPLY_EXISTING=$(get_env UPTIME_KUMA_MAIL_APPLY_EXISTING)
+[ -n "$KUMA_MAIL_APPLY_EXISTING" ] || KUMA_MAIL_APPLY_EXISTING=true
+
 # Détail utile pour le débogage : UPTIME_KUMA_SYNC_VERBOSE=true (ou VERBOSE=1).
 VERBOSE=${UPTIME_KUMA_SYNC_VERBOSE:-${VERBOSE:-}}
 
@@ -107,6 +125,17 @@ docker exec -i \
     -e UPTIME_KUMA_DISCORD_NOTIFICATION_NAME="$DISCORD_NOTIFICATION_NAME" \
     -e UPTIME_KUMA_DISCORD_DEFAULT="$DISCORD_DEFAULT" \
     -e UPTIME_KUMA_DISCORD_APPLY_EXISTING="$DISCORD_APPLY_EXISTING" \
+    -e UPTIME_KUMA_MAIL_ENABLED="$KUMA_MAIL_ENABLED" \
+    -e UPTIME_KUMA_MAIL_HOST="$KUMA_MAIL_HOST" \
+    -e UPTIME_KUMA_MAIL_PORT="$KUMA_MAIL_PORT" \
+    -e UPTIME_KUMA_MAIL_SECURE="$KUMA_MAIL_SECURE" \
+    -e UPTIME_KUMA_MAIL_USERNAME="$KUMA_MAIL_USERNAME" \
+    -e UPTIME_KUMA_MAIL_PASSWORD="$KUMA_MAIL_PASSWORD" \
+    -e UPTIME_KUMA_MAIL_FROM="$KUMA_MAIL_FROM" \
+    -e UPTIME_KUMA_MAIL_TO="$KUMA_MAIL_TO" \
+    -e UPTIME_KUMA_MAIL_NOTIFICATION_NAME="$KUMA_MAIL_NOTIFICATION_NAME" \
+    -e UPTIME_KUMA_MAIL_DEFAULT="$KUMA_MAIL_DEFAULT" \
+    -e UPTIME_KUMA_MAIL_APPLY_EXISTING="$KUMA_MAIL_APPLY_EXISTING" \
     -e UPTIME_KUMA_SYNC_VERBOSE="$VERBOSE" \
     "$CONTAINER" node - <<'NODE'
 const { io } = require("socket.io-client");
@@ -154,22 +183,22 @@ function logDetail(message) {
     }
 }
 
-function notificationStatusMessage(result) {
+function notificationStatusMessage(result, label) {
     switch (result.status) {
         case "created":
-            return "notification Discord créée";
+            return `${label} créée`;
         case "updated":
-            return "notification Discord mise à jour";
+            return `${label} mise à jour`;
         case "unchanged":
-            return "notification Discord à jour";
+            return `${label} à jour`;
         case "disabled":
-            return "notification Discord désactivée";
+            return `${label} désactivée`;
         case "unconfigured":
-            return "notification Discord non configurée (webhook vide)";
+            return `${label} non configurée`;
         case "failed":
-            return "notification Discord en erreur";
+            return `${label} en erreur`;
         default:
-            return "notification Discord inconnue";
+            return `${label} inconnue`;
     }
 }
 
@@ -404,13 +433,145 @@ async function syncDiscordNotification(notificationArray) {
     return { failed: false, status: existing ? "updated" : "created", id: result.id };
 }
 
+async function syncSmtpNotification(notificationArray) {
+    let enabled;
+    let isDefault;
+    let applyExisting;
+    let secure;
+    try {
+        enabled = parseBoolean(process.env.UPTIME_KUMA_MAIL_ENABLED, "UPTIME_KUMA_MAIL_ENABLED", true);
+        secure = parseBoolean(process.env.UPTIME_KUMA_MAIL_SECURE, "UPTIME_KUMA_MAIL_SECURE", false);
+        isDefault = parseBoolean(process.env.UPTIME_KUMA_MAIL_DEFAULT, "UPTIME_KUMA_MAIL_DEFAULT", true);
+        applyExisting = parseBoolean(
+            process.env.UPTIME_KUMA_MAIL_APPLY_EXISTING,
+            "UPTIME_KUMA_MAIL_APPLY_EXISTING",
+            true
+        );
+    } catch (error) {
+        console.error(`Erreur : ${error.message}`);
+        return { failed: true, status: "failed" };
+    }
+
+    if (!enabled) {
+        return { failed: false, status: "disabled" };
+    }
+
+    const host = (process.env.UPTIME_KUMA_MAIL_HOST || "").trim();
+    const username = (process.env.UPTIME_KUMA_MAIL_USERNAME || "").trim();
+    const password = process.env.UPTIME_KUMA_MAIL_PASSWORD || "";
+    const from = (process.env.UPTIME_KUMA_MAIL_FROM || "").trim();
+    const to = (process.env.UPTIME_KUMA_MAIL_TO || "").trim();
+    if (!host || !username || !password || password === "CHANGE_ME" || !from || !to) {
+        return { failed: false, status: "unconfigured" };
+    }
+
+    const port = Number.parseInt(process.env.UPTIME_KUMA_MAIL_PORT || "587", 10);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+        console.error("Erreur : UPTIME_KUMA_MAIL_PORT doit être un port valide.");
+        return { failed: true, status: "failed" };
+    }
+
+    const name = (process.env.UPTIME_KUMA_MAIL_NOTIFICATION_NAME || "Email").trim() || "Email";
+
+    let existing = null;
+    let existingConfig = {};
+    for (const notification of notificationArray) {
+        if (notification.name !== name || !notification.config) {
+            continue;
+        }
+        try {
+            const config = typeof notification.config === "string" ? JSON.parse(notification.config) : notification.config;
+            if (config && config.type === "smtp") {
+                existing = notification;
+                existingConfig = config;
+                break;
+            }
+        } catch {
+            // Configuration illisible : ignorer cette entrée.
+        }
+    }
+
+    if (
+        existing &&
+        existingConfig.smtpHost === host &&
+        Number(existingConfig.smtpPort) === port &&
+        Boolean(existingConfig.smtpSecure) === secure &&
+        existingConfig.smtpUsername === username &&
+        existingConfig.smtpPassword === password &&
+        existingConfig.smtpFrom === from &&
+        existingConfig.smtpTo === to &&
+        existing.isDefault === isDefault
+    ) {
+        logDetail(`→ notification SMTP déjà à jour (#${existing.id})`);
+        return { failed: false, status: "unchanged", id: existing.id };
+    }
+
+    const notification = {
+        ...existingConfig,
+        name,
+        type: "smtp",
+        isDefault,
+        applyExisting,
+        smtpHost: host,
+        smtpPort: port,
+        smtpSecure: secure,
+        smtpIgnoreTLSError: false,
+        smtpIgnoreSTARTTLS: false,
+        smtpUsername: username,
+        smtpPassword: password,
+        smtpFrom: from,
+        smtpTo: to,
+        smtpCC: existingConfig.smtpCC || "",
+        smtpBCC: existingConfig.smtpBCC || "",
+    };
+
+    let result;
+    try {
+        result = await emitAck("addNotification", notification, existing ? existing.id : null);
+    } catch (error) {
+        console.error(`Erreur : notification SMTP non enregistrée (${error.message})`);
+        return { failed: true, status: "failed" };
+    }
+    if (!result || !result.ok) {
+        console.error(
+            `Erreur : notification SMTP non enregistrée (${(result && result.msg) || "pas de réponse"})`
+        );
+        return { failed: true, status: "failed" };
+    }
+
+    const saved = {
+        id: result.id,
+        name,
+        config: JSON.stringify({ ...notification, applyExisting: false }),
+        isDefault,
+        active: true,
+    };
+    if (existing) {
+        Object.assign(existing, saved);
+        console.log(`→ notification SMTP mise à jour (#${result.id})`);
+    } else {
+        notificationArray.push(saved);
+        console.log(`→ notification SMTP créée (#${result.id})`);
+    }
+    logDetail(
+        `→ notification SMTP : ${host}:${port}, de « ${from} » vers « ${to} », défaut=${
+            isDefault ? "oui" : "non"
+        }, appliquée aux moniteurs existants=${applyExisting ? "oui" : "non"}`
+    );
+    return { failed: false, status: existing ? "updated" : "created", id: result.id };
+}
+
 async function onLoggedIn() {
     const monitors = await waitForList(() => monitorList, "des moniteurs");
     const hosts = await waitForList(() => dockerHostList, "des hôtes Docker");
     const notifications = await waitForList(() => notificationList, "des notifications");
     const notificationArray = Array.isArray(notifications) ? notifications : [];
     const notificationResult = await syncDiscordNotification(notificationArray);
-    const notificationSummary = notificationStatusMessage(notificationResult);
+    const smtpResult = await syncSmtpNotification(notificationArray);
+    const notificationSummary = `${notificationStatusMessage(notificationResult, "notification Discord")}, ${notificationStatusMessage(
+        smtpResult,
+        "notification SMTP"
+    )}`;
 
     const monitorArray = Array.isArray(monitors) ? monitors : Object.values(monitors || {});
     const hostArray = Array.isArray(hosts) ? hosts : [];
@@ -487,8 +648,8 @@ async function onLoggedIn() {
     }
 
     if (containersToMonitor.length === 0) {
-        if (notificationResult.failed) {
-            finish(1, "Erreur : notification Discord non configurée.");
+        if (notificationResult.failed || smtpResult.failed) {
+            finish(1, "Erreur : notification non configurée.");
         } else {
             finish(0, `→ Uptime Kuma : aucun conteneur en cours d'exécution, ${notificationSummary}`);
         }
@@ -569,10 +730,10 @@ async function onLoggedIn() {
         }
     }
 
-    if (notificationResult.failed) {
+    if (notificationResult.failed || smtpResult.failed) {
         finish(
             1,
-            `Erreur : notification Discord non configurée${
+            `Erreur : notification non configurée${
                 failed > 0 ? `, ${failed} moniteur(s) Docker non créé(s)` : ""
             }.`
         );

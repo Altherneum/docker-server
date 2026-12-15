@@ -60,6 +60,12 @@ if [ "${MAIL_ENCRYPTION:-tls}" = "ssl" ]; then
     MAIL_SCHEME_VALUE=smtps
 fi
 
+MAIL_MAILER_VALUE=${MAIL_MAILER:-smtp}
+if [ "${AZURIOM_MAIL_ENABLED:-true}" != "true" ]; then
+    MAIL_MAILER_VALUE=log
+fi
+export MAIL_MAILER="$MAIL_MAILER_VALUE"
+
 cat > "$ENV_FILE" <<EOF
 APP_NAME=Azuriom
 APP_ENV=production
@@ -97,7 +103,7 @@ CACHE_STORE=file
 CACHE_DRIVER=file
 CACHE_PREFIX=
 
-MAIL_MAILER=${MAIL_MAILER:-log}
+MAIL_MAILER=${MAIL_MAILER_VALUE}
 MAIL_SCHEME=${MAIL_SCHEME_VALUE}
 MAIL_HOST=${MAIL_HOST:-127.0.0.1}
 MAIL_PORT=${MAIL_PORT:-587}
@@ -206,6 +212,10 @@ else
     php artisan storage:link --relative || true
     ensure_admin_game_id
 fi
+
+echo "→ synchronisation de la configuration mail"
+php /opt/azuriom-seed/mail-config.php \
+    || echo "Attention : synchronisation de la configuration mail impossible." >&2
 
 # Le pack est téléchargé dans le volume Azuriom puis exposé par
 # /storage/zip/resourcePack.zip. La copie temporaire évite de laisser un
