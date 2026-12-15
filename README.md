@@ -17,11 +17,6 @@
 
 ![Last commit](https://img.shields.io/github/last-commit/Altherneum/docker-server?color=red)
 
-![Release](https://img.shields.io/github/v/release/Altherneum/docker-server?color=red)
-![Release date](https://img.shields.io/github/release-date/Altherneum/docker-server)
-![Action workflow](https://img.shields.io/github/actions/workflow/status/Altherneum/docker-server/maven.yml?color=red)
-![Download](https://img.shields.io/github/downloads/Altherneum/docker-server/total?color=red)
-
 ![Repo stars](https://img.shields.io/github/stars/Altherneum/docker-server?color=red&style=badge)
 ![Contributors](https://img.shields.io/github/contributors/Altherneum/docker-server?color=red)
 ![Forks](https://img.shields.io/github/forks/Altherneum/docker-server?color=red&style=badge)
