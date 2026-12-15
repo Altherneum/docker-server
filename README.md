@@ -170,7 +170,7 @@ sudo su -
 
 #### Tester les conteneurs
 
-- `sudo make init` Gère la création des clées du .env
+- `sudo make init` Gère la création des clés du .env
   - Notez que `install.sh` a déjà lancé `make init`.
 - `sudo make check-env` Vérifie le .env
 - `sudo make up` Lance tout les conteneurs
@@ -216,12 +216,61 @@ Créez les autres enregistrements dans la zone DNS du domaine :
 Pour le DKIM :
 
 - **Nouvelle clé** : lance `sudo make mail-dkim-key`.
-  - Il affiche la valeur à  mettre dans `dkim._domainkey` et prépare `.env` pour l'import.
-- **Ancienne clé conservée** : si tu as déjà le TXT de l'ancien serveur, garde-le et renseigne `MAIL_DKIM_PRIVATE_KEY_FILE` (avec `MAIL_CREATE_KEYS=no`) dans le `.env`.
+  - Il affiche la valeur à mettre dans `dkim._domainkey` et prépare `.env` pour l'import.
+- **Clé existante** : voir la section « Si vous avez déjà une clé DKIM » ci-dessous.
 
 ```sh
 sudo make mail-dkim-key
 ```
+
+##### Si vous avez déjà une clé DKIM
+
+Cas d'une migration ou d'une réinstallation : gardez la clé privée et le TXT DNS de l'ancien serveur. **Ne générez pas de nouvelle clé**, sinon le TXT DNS déjà publié ne correspondra plus.
+
+**1. Déposer la clé privée dans le dépôt**
+
+```sh
+cd /opt/docker-server
+
+# Remplacer <domaine> par le domaine réel, ex. altherneum.fr
+sudo mkdir -p backups/dkim
+sudo cp /chemin/vers/<domaine>.pem backups/dkim/<domaine>.pem
+sudo chmod 600 backups/dkim/<domaine>.pem
+```
+
+**2. Renseigner `.env`**
+
+Chemin relatif au dépôt, avec le sélecteur de l'ancien serveur (souvent `dkim`) :
+
+```dotenv
+MAIL_CREATE_KEYS=no
+MAIL_DKIM_SELECTOR=dkim
+MAIL_DKIM_PRIVATE_KEY_FILE=backups/dkim/<domaine>.pem
+```
+
+**3. Importer la clé**
+
+`make mail-setup` importe la clé au démarrage de Mailcow ; si Mailcow tourne
+déjà, `make mail-dkim` suffit :
+
+```sh
+sudo make mail-setup   # installation complète de Mailcow
+# ou
+sudo make mail-dkim    # Mailcow déjà installé : importe sans générer
+```
+
+**4. Vérifier**
+
+```sh
+dig +short TXT <sélecteur>._domainkey.<domaine>
+sudo make mail-dkim
+```
+
+Le TXT affiché par `make mail-dkim` doit être identique à celui du DNS.
+
+> `MAIL_CREATE_KEYS=yes` ignore la clé fournie et en génère une nouvelle :
+> gardez `no` tant que le TXT DNS n'est pas mis à jour. Sans fichier au chemin
+> indiqué, `mail-setup` génère aussi une nouvelle clé.
 
 Points importants :
 
