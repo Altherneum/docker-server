@@ -5,10 +5,28 @@ set -eu
 
 OCC="php /var/www/html/occ"
 
+# Nextcloud attend une partie locale dans mail_from_address et le domaine dans
+# mail_domain : séparer l'adresse complète (cloud@domaine) ou accepter une
+# partie locale seule avec NEXTCLOUD_MAIL_DOMAIN.
+mail_from_raw="${NEXTCLOUD_MAIL_FROM_ADDRESS:-}"
+mail_from_local="${mail_from_raw%%@*}"
+mail_from_domain="${NEXTCLOUD_MAIL_DOMAIN:-}"
+
+case "$mail_from_raw" in
+    *@*@*)
+        mail_from_local=""
+        mail_from_domain=""
+        ;;
+    *@*)
+        mail_from_local="${mail_from_raw%%@*}"
+        mail_from_domain="${mail_from_raw#*@}"
+        ;;
+esac
+
 if [ "${NEXTCLOUD_MAIL_ENABLED:-false}" != "true" ] \
     || [ -z "${NEXTCLOUD_MAIL_HOST:-}" ] \
-    || [ -z "${NEXTCLOUD_MAIL_FROM_ADDRESS:-}" ] \
-    || [ -z "${NEXTCLOUD_MAIL_DOMAIN:-}" ]; then
+    || [ -z "$mail_from_local" ] \
+    || [ -z "$mail_from_domain" ]; then
     for key in \
         mail_smtpmode mail_smtphost mail_smtpport mail_smtpsecure \
         mail_smtpauth mail_smtpauthtype mail_smtpname mail_smtppassword \
@@ -27,5 +45,5 @@ $OCC config:system:set mail_smtpauth --value=true --type=boolean >/dev/null
 $OCC config:system:set mail_smtpauthtype --value=LOGIN >/dev/null
 $OCC config:system:set mail_smtpname --value="${NEXTCLOUD_MAIL_USERNAME:-}" >/dev/null
 $OCC config:system:set mail_smtppassword --value="${NEXTCLOUD_MAIL_PASSWORD:-}" >/dev/null
-$OCC config:system:set mail_from_address --value="$NEXTCLOUD_MAIL_FROM_ADDRESS" >/dev/null
-$OCC config:system:set mail_domain --value="$NEXTCLOUD_MAIL_DOMAIN" >/dev/null
+$OCC config:system:set mail_from_address --value="$mail_from_local" >/dev/null
+$OCC config:system:set mail_domain --value="$mail_from_domain" >/dev/null

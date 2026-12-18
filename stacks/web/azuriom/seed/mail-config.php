@@ -7,6 +7,12 @@
 
 declare(strict_types=1);
 
+function fail(string $message): void
+{
+    fwrite(STDERR, "Erreur : {$message}\n");
+    exit(1);
+}
+
 function envValue(string $name): ?string
 {
     $value = getenv($name);
@@ -16,6 +22,64 @@ function envValue(string $name): ?string
     }
 
     return $value;
+}
+
+function appKey(): string
+{
+    $appKey = null;
+    $configFile = (envValue('AZURIOM_CONFIG_DIR') ?: '/var/www/config').'/.env';
+
+    if (is_file($configFile)) {
+        foreach (file($configFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $line) {
+            if (str_starts_with($line, 'APP_KEY=')) {
+                // « APP_KEY= » occupe 8 caractères : substr() garde la valeur
+                // qui suit, trim() retire les espaces et guillemets du .env.
+                $appKey = trim(substr($line, 8), " \t\n\r\0\x0B\"'");
+                break;
+            }
+        }
+    }
+
+    // ??= n'affecte la valeur que si $appKey est encore null : la clé du
+    // fichier .env est prioritaire, la variable d'environnement sert de repli.
+    $appKey ??= trim(envValue('APP_KEY') ?? '', " \t\n\r\0\x0B\"'");
+
+    if ($appKey === '') {
+        fail('APP_KEY introuvable pour chiffrer le mot de passe SMTP.');
+    }
+
+    return $appKey;
+}
+
+function settingsEncrypter(): Illuminate\Encryption\Encrypter
+{
+    static $encrypter = null;
+
+    if ($encrypter !== null) {
+        return $encrypter;
+    }
+
+    $webroot = envValue('AZURIOM_WEBROOT') ?: '/var/www/html';
+    $autoload = $webroot.'/vendor/autoload.php';
+
+    if (! is_file($autoload)) {
+        fail("autoload introuvable : {$autoload}");
+    }
+
+    require_once $autoload;
+
+    $key = appKey();
+    $key = str_starts_with($key, 'base64:')
+        ? base64_decode(substr($key, 7), true)
+        : $key;
+
+    if ($key === false || strlen($key) !== 32) {
+        fail('APP_KEY invalide : une clé de 32 octets est requise.');
+    }
+
+    $encrypter = new Illuminate\Encryption\Encrypter($key, 'AES-256-CBC');
+
+    return $encrypter;
 }
 
 $mailEnabledRaw = envValue('AZURIOM_MAIL_ENABLED');
@@ -39,8 +103,13 @@ $overrides = [
     'mail.smtp.host' => envValue('MAIL_HOST'),
     'mail.smtp.port' => envValue('MAIL_PORT'),
     'mail.smtp.username' => envValue('MAIL_USERNAME'),
-    'mail.smtp.password' => envValue('MAIL_PASSWORD'),
 ];
+
+// Le modèle Setting d'Azuriom chiffre mail.smtp.password avec APP_KEY.
+$mailPassword = envValue('MAIL_PASSWORD');
+if ($mailPassword !== null && $mailPassword !== '') {
+    $overrides['mail.smtp.password'] = settingsEncrypter()->encrypt($mailPassword, false);
+}
 
 $encryptionRaw = envValue('MAIL_ENCRYPTION');
 if ($encryptionRaw === null) {

@@ -37,33 +37,31 @@ function appKey(): string
     if (is_file($configFile)) {
         foreach (file($configFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $line) {
             if (str_starts_with($line, 'APP_KEY=')) {
+                // « APP_KEY= » occupe 8 caractères : substr() garde la valeur
+                // qui suit, trim() retire les espaces et guillemets du .env.
                 $appKey = trim(substr($line, 8), " \t\n\r\0\x0B\"'");
                 break;
             }
         }
     }
 
+    // ??= n'affecte la valeur que si $appKey est encore null : la clé du
+    // fichier .env est prioritaire, la variable d'environnement sert de repli.
     $appKey ??= trim(envValue('APP_KEY') ?? '', " \t\n\r\0\x0B\"'");
 
     if ($appKey === '') {
-        fail('APP_KEY introuvable pour chiffrer le mot de passe RCON.');
+        fail('APP_KEY introuvable pour chiffrer les paramètres sensibles.');
     }
 
     return $appKey;
 }
 
-function encryptedRconPassword(): string
+function settingsEncrypter(): Illuminate\Encryption\Encrypter
 {
-    static $encrypted = null;
+    static $encrypter = null;
 
-    if ($encrypted !== null) {
-        return $encrypted;
-    }
-
-    $password = envValue('MINECRAFT_RCON_PASSWORD');
-
-    if ($password === null || $password === '') {
-        fail('MINECRAFT_RCON_PASSWORD est requis pour configurer les serveurs RCON.');
+    if ($encrypter !== null) {
+        return $encrypter;
     }
 
     $webroot = envValue('AZURIOM_WEBROOT') ?: '/var/www/html';
@@ -85,7 +83,30 @@ function encryptedRconPassword(): string
     }
 
     $encrypter = new Illuminate\Encryption\Encrypter($key, 'AES-256-CBC');
-    $encrypted = $encrypter->encrypt($password, false);
+
+    return $encrypter;
+}
+
+function encryptedSettingValue(string $value): string
+{
+    return settingsEncrypter()->encrypt($value, false);
+}
+
+function encryptedRconPassword(): string
+{
+    static $encrypted = null;
+
+    if ($encrypted !== null) {
+        return $encrypted;
+    }
+
+    $password = envValue('MINECRAFT_RCON_PASSWORD');
+
+    if ($password === null || $password === '') {
+        fail('MINECRAFT_RCON_PASSWORD est requis pour configurer les serveurs RCON.');
+    }
+
+    $encrypted = encryptedSettingValue($password);
 
     return $encrypted;
 }
@@ -270,9 +291,16 @@ if ($encryption === 'ssl') {
 }
 
 foreach ($overrides as $key => $value) {
-    if ($value !== null && $value !== '') {
-        upsertSetting($db, $key, $value);
+    if ($value === null || $value === '') {
+        continue;
     }
+
+    // Le modèle Setting d'Azuriom chiffre mail.smtp.password avec APP_KEY.
+    if ($key === 'mail.smtp.password') {
+        $value = encryptedSettingValue($value);
+    }
+
+    upsertSetting($db, $key, $value);
 }
 
 /*
