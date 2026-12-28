@@ -4,6 +4,9 @@ Chaque fiche décrit un service : son rôle, son adresse, les variables `.env`
 nécessaires, les mots de passe, et les commandes pour démarrer, arrêter et
 nettoyer.
 
+Pour savoir comment mettre à jour chaque stack (commande, fichier de version,
+sauvegarde), voir [Mises à jour par stack](../10-mises-a-jour.md).
+
 Les adresses utilisent `supername.fr` comme exemple. Remplacez-le par
 `<DOMAIN_NAME><TLD>` de votre `.env`. Voir
 [Accès et URL](../04-acces-et-urls.md).

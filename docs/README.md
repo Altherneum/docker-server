@@ -15,6 +15,7 @@ chmod 600 .env
 nano .env
 
 # 3. Sur votre poste : créer la clé SSH et copier la clé publique
+#    (SSH est encore sur le port par défaut 22 avant l'installation)
 #    ssh-keygen -t ed25519
 #    scp ~/.ssh/id_ed25519.pub root@<ip>:/tmp/id_ed25519.pub
 
@@ -104,6 +105,7 @@ secrets. Le fichier est déjà ignoré par Git.
 | [Sécurisation de l'hôte](07-securisation.md) | Compte admin, SSH, UFW, fail2ban, mises à jour |
 | [Configuration `.env`](02-configuration-env.md) | Variables, secrets, mots de passe |
 | [Commandes](03-commandes.md) | Démarrer, arrêter, redémarrer, nettoyer |
+| [Mises à jour par stack](10-mises-a-jour.md) | Tutoriel rapide de mise à jour pour chaque stack |
 | [Accès et URL](04-acces-et-urls.md) | Toutes les adresses et les ports |
 | [DNS](08-dns.md) | Domaine, sous-domaines et certificats HTTPS |
 | [Sauvegarde et restauration](05-backup-restore.md) | `make backup`, `make restore` |

@@ -51,7 +51,12 @@ scp ~/.ssh/id_ed25519.pub root@<ip-du-serveur>:/tmp/id_ed25519.pub
 ```
 
 La clé privée `~/.ssh/id_ed25519` reste sur votre poste. Seule la clé publique
-est copiée sur le serveur.
+est copiée sur le serveur. Avant et pendant l'installation, SSH est
+**obligatoirement sur le port par défaut (`22`)** : n'ajoutez pas `-P` ici,
+c'est `install.sh` qui applique ensuite `HARDEN_SSH_PORT`. Après
+l'installation, utilisez le compte `admin` (root est bloqué en SSH) et
+`scp -P <port>` (majuscule) ; voir
+[Copier des fichiers avec SCP](07-securisation.md#4-copier-des-fichiers-avec-scp).
 
 ### 4. Lancer l'installation
 

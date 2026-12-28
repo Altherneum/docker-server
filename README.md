@@ -49,6 +49,7 @@ La documentation complète pour débutants est dans [`docs/`](docs/README.md).
 | [Configuration `.env`](docs/02-configuration-env.md) | Variables et mots de passe |
 | [Commandes](docs/03-commandes.md) | Démarrer, arrêter, nettoyer |
 | [Mise à jour](#mise-à-jour) | `git pull --rebase`, rebuild et relance par type de service |
+| [Mises à jour par stack](docs/10-mises-a-jour.md) | Tutoriel rapide de mise à jour pour chaque stack |
 | [Accès et URL](docs/04-acces-et-urls.md) | Toutes les adresses |
 | [DNS](docs/08-dns.md) | Domaine, sous-domaines et certificats HTTPS |
 | [Sauvegarde](docs/05-backup-restore.md) | `make backup` / `make restore` |
@@ -567,6 +568,9 @@ sudo docker run --rm -v traefik-logs:/logs:ro alpine tail -n 50 /logs/access.log
 Le trafic Minecraft TCP (`25565`) n'apparaît pas dans les access logs, qui ne couvrent que HTTP : voir les logs Velocity avec `sudo make logs-service SERVICE=velocity`
 
 ## Mise à jour
+
+Tutoriel détaillé stack par stack :
+[Mises à jour par stack](docs/10-mises-a-jour.md).
 
 Mettre à jour le dépôt ne met à jour ni les images ni les conteneurs : il faut
 choisir la bonne commande selon le type de service.

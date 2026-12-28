@@ -35,6 +35,10 @@ Copiez la clé publique sur le serveur :
 scp ~/.ssh/id_ed25519.pub root@<ip-du-serveur>:/tmp/id_ed25519.pub
 ```
 
+Avant et pendant l'installation, SSH est **obligatoirement sur le port par
+défaut (`22`)** : c'est `install.sh` qui applique ensuite `HARDEN_SSH_PORT`.
+N'ajoutez donc pas `-P` à cette étape.
+
 La clé privée ne quitte **jamais** votre machine.
 
 ## 2. Installer et sécuriser
@@ -69,6 +73,73 @@ su -
 
 Le port est `HARDEN_SSH_PORT` dans `.env` (`22` par défaut). Si vous l'avez
 changé, pensez à utiliser `ssh -p <port>`.
+
+## 4. Copier des fichiers avec SCP
+
+Depuis **votre poste**, `scp` fonctionne comme `ssh`. Deux cas se distinguent
+selon que l'installation a déjà changé (ou non) le port SSH.
+
+### Avant l'installation, avec le compte `root`
+
+Avant et pendant l'installation, le port SSH est **obligatoirement le port par
+défaut (`22`)** : `install.sh` n'a pas encore appliqué `HARDEN_SSH_PORT`. Il ne
+faut donc **pas** utiliser `-P` à cette étape. Le compte `root` n'est
+utilisable en SSH **qu'avant le hardening** : `install.sh` le bloque ensuite
+(`PermitRootLogin no`). Exemple pour envoyer la clé publique :
+
+```sh
+scp ~/.ssh/id_ed25519.pub root@<ip-du-serveur>:/tmp/id_ed25519.pub
+```
+
+### Après l'installation, avec le compte `admin` uniquement
+
+Une fois le hardening appliqué, **seul le compte `admin` peut ouvrir une
+connexion SSH (et donc `scp`)**. Le compte `root` n'accepte plus de connexion
+SSH directe (`PermitRootLogin no`) : on se connecte en `admin`, puis on passe
+root avec `su -` sur le serveur. Un `scp` direct vers `root@...` échoue donc
+avec :
+
+```text
+root@altherneum.fr: Permission denied (publickey).
+scp: Connection closed
+```
+
+Le port est alors `HARDEN_SSH_PORT` dans `.env` (par exemple `2222`). Avec
+`scp`, le port se choisit avec **`-P` (majuscule)**, et non `-p` (minuscule) :
+
+```sh
+# Avec un agent SSH
+scp -P <port> ./fichier admin@<ip-du-serveur>:/tmp/fichier
+
+# Sans agent SSH
+scp -P <port> -i ~/.ssh/id_ed25519 ./fichier admin@<ip-du-serveur>:/tmp/fichier
+```
+
+Si `HARDEN_SSH_PORT` vaut `22`, `-P 22` reste valide.
+
+- Pour copier un dossier entier, ajoutez `-r`.
+- Pour télécharger un fichier du serveur vers votre poste, inversez les
+  arguments :
+
+```sh
+scp -P <port> admin@<ip-du-serveur>:/chemin/fichier ./
+```
+
+- Pour copier vers un dossier réservé à root (par exemple `/opt/docker-server`),
+  passez **toujours par le compte `admin`** : copiez d'abord dans `/tmp` ou
+  dans `/home/admin`, puis déplacez avec `sudo` (ou connectez-vous en `admin`,
+  faites `su -`, puis déplacez le fichier) :
+
+```sh
+scp -P <port> ./fichier admin@<ip-du-serveur>:/tmp/fichier
+ssh -p <port> admin@<ip-du-serveur> 'sudo mv /tmp/fichier /opt/docker-server/'
+```
+
+> Remarque : après l'installation, `scp` se connecte en SSH sur le port
+> `HARDEN_SSH_PORT` avec `admin`. Si `scp` échoue alors que `ssh` fonctionne,
+> vérifiez que vous avez bien utilisé `-P` (majuscule) pour le port. Si
+> `scp` vers `root@...` renvoie `Permission denied (publickey)`, c'est normal :
+> utilisez `admin@...` puis `su -` ou `sudo`.
 
 ## Comment marche la clé SSH
 

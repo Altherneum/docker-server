@@ -203,7 +203,9 @@ sudo make up-service SERVICE=azuriom
 Le mot de passe de la boîte `noreply@` est `AZURIOM_MAIL_PASSWORD`, généré par
 `make init`. À chaque démarrage, `seed/mail-config.php` synchronise les clés
 `mail.*` de la table `settings` d'Azuriom avec ces variables, ce qui permet
-aussi de changer le switch ou le mot de passe puis de recréer le conteneur.
+aussi de changer le switch ou le mot de passe puis de recréer le conteneur. Le
+mot de passe SMTP est chiffré en base avec l'`APP_KEY` de l'instance, comme le
+mot de passe RCON.
 
 ## Sauvegarde
 

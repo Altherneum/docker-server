@@ -142,7 +142,10 @@ NEXTCLOUD_MAIL_DOMAIN=monprojet.com
 ```
 
 Le hook `stacks/web/nextcloud/hooks/before-starting/20-mail-config.sh`
-applique ces valeurs via `occ` à chaque démarrage. Avec
+applique ces valeurs via `occ` à chaque démarrage. Il sépare
+`NEXTCLOUD_MAIL_FROM_ADDRESS` en partie locale (`mail_from_address`) et en
+domaine (`mail_domain`) ; une adresse complète (`cloud@monprojet.com`) ou une
+partie locale seule (`cloud`, avec `NEXTCLOUD_MAIL_DOMAIN`) est acceptée. Avec
 `NEXTCLOUD_MAIL_ENABLED=false`, il supprime les clés SMTP de `config.php`.
 
 Après une modification dans `.env` :

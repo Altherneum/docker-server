@@ -57,6 +57,8 @@ sudo make up
 
 ## Mettre à jour les images de base
 
+Procédure détaillée par stack : [Mises à jour par stack](../10-mises-a-jour.md).
+
 Les targets `php-base`, `mariadb-base`, `postgres-base` et `paper-base`
 utilisent `docker build --pull` : `make base` récupère donc la dernière version
 des images officielles (Alpine, MariaDB, PostgreSQL, Temurin) avant de
