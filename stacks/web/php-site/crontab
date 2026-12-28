@@ -1,0 +1,2 @@
+# Rafraîchit les listes média toutes les heures (script CLI, utilisateur apache).
+0 * * * * cd /var/www/html && php public/src/php/media-refresh.php >> /var/www/html/logs/media-refresh.log 2>&1

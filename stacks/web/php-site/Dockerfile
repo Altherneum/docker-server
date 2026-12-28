@@ -13,9 +13,11 @@ COPY apache.conf /etc/apache2/conf.d/10-php-site.conf
 COPY entrypoint.sh /usr/local/bin/php-site-entrypoint
 COPY db-ready.php /usr/local/bin/php-site-db-ready
 COPY init-db.php /usr/local/bin/php-site-init-db
+COPY crontab /etc/crontabs/apache
 
 RUN chmod +x /usr/local/bin/php-site-entrypoint \
-    && chmod 0644 /usr/local/bin/php-site-db-ready /usr/local/bin/php-site-init-db
+    && chmod 0644 /usr/local/bin/php-site-db-ready /usr/local/bin/php-site-init-db \
+    && chmod 0600 /etc/crontabs/apache
 
 ENTRYPOINT ["/usr/local/bin/php-site-entrypoint"]
 CMD ["httpd", "-DFOREGROUND"]

@@ -47,4 +47,7 @@ if [ "${WEBSITE_AUTO_INIT:-true}" = "true" ] && [ -f /var/www/html/.env ]; then
     fi
 fi
 
+# Cron du rafraîchissement média (media-refresh.php, toutes les heures).
+crond
+
 exec "$@"
